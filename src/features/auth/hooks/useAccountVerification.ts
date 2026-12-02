@@ -2,15 +2,14 @@ import { useCallback } from 'react';
 import { create } from 'zustand';
 import { useUserStore } from '@/src/store/userStore';
 import {
+  fetchEstateRequireKyc,
+  useEstateRequireKyc,
+} from '@/src/features/auth/hooks/useEstateRequireKyc';
+import { isKycEnforced } from '@/src/features/auth/utils/kycRequirement';
+import {
   IdApproval,
   useProfileDocumentsStore,
 } from '@/src/features/profile/store/profileDocumentsStore';
-
-/**
- * Roles that must have an approved ID before using the app. Only the primary admin is exempt,
- * since they approve everyone else's ID.
- */
-const VERIFICATION_REQUIRED_ROLES = ['resident', 'security', 'admin'];
 
 /**
  * Screens an unverified user can still open: home, notifications (they may carry the "verify your
@@ -61,11 +60,20 @@ export const useVerifyAccountPromptStore = create<VerifyAccountPromptStore>((set
  * Where the signed-in user stands on ID verification. `blocked` is true only once the documents
  * have loaded and show no admin-approved ID, so nobody is locked out while they load or offline.
  */
-export function useAccountVerification(): { approval: IdApproval; blocked: boolean } {
+export function useAccountVerification(): {
+  approval: IdApproval;
+  blocked: boolean;
+  /** False when the estate has switched ID verification off (or the role is exempt). */
+  kycRequired: boolean;
+} {
   const role = useUserStore((s) => s.role);
   const approval = useProfileDocumentsStore((s) => s.idApproval);
-  const required = !!role && VERIFICATION_REQUIRED_ROLES.includes(role);
-  return { approval, blocked: required && approval !== null && approval !== 'approved' };
+  const required = isKycEnforced(role, useEstateRequireKyc());
+  return {
+    approval,
+    kycRequired: required,
+    blocked: required && approval !== null && approval !== 'approved',
+  };
 }
 
 /**
@@ -76,7 +84,6 @@ export function useVerificationGate() {
   const role = useUserStore((s) => s.role);
   const { blocked } = useAccountVerification();
   const show = useVerifyAccountPromptStore((s) => s.show);
-  const verificationRequired = !!role && VERIFICATION_REQUIRED_ROLES.includes(role);
 
   const requireVerified = useCallback(() => {
     if (!blocked) return true;
@@ -89,7 +96,8 @@ export function useVerificationGate() {
   }, [blocked, show]);
 
   const requireVerifiedWhenReady = useCallback(async () => {
-    if (!verificationRequired) return true;
+    // The estate may have switched KYC off: nobody is held up by the ID then.
+    if (!isKycEnforced(role, await fetchEstateRequireKyc())) return true;
 
     const documents = useProfileDocumentsStore.getState();
     const userId = useUserStore.getState().user_id;
@@ -101,7 +109,7 @@ export function useVerificationGate() {
 
     show();
     return false;
-  }, [show, verificationRequired]);
+  }, [role, show]);
 
   return { blocked, requireVerified, requireVerifiedWhenReady };
 }

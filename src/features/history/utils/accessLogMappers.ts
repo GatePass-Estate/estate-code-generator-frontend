@@ -1,5 +1,6 @@
 import { AccessLogEvent, ResidentAccessLog } from '@/src/features/history/types/accessLog';
 import {
+  CommunityHistoryEntry,
   ResidentCodeHistoryResponse,
   ResidentLogEntry,
   SecurityHistoryEntry,
@@ -66,5 +67,27 @@ export function mapResidentLogToSecurityEntry(entry: ResidentLogEntry): Security
     timestamp: entry.access_time,
     receiver: 'resident',
     user_id: entry.user_id,
+  };
+}
+
+const capitalize = (value: string) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
+
+/** Guest row: "<resident visited> • <relationship>". */
+export function mapVisitorLogToCommunityEntry(entry: VisitorLogEntry): CommunityHistoryEntry {
+  const base = mapVisitorLogToSecurityEntry(entry);
+  const host = entry.resident_fullname?.trim();
+  return {
+    ...base,
+    subtitle: [host, capitalize(base.category)].filter(Boolean).join('  •  '),
+  };
+}
+
+/** Resident row: "Resident • <n> access(es)". */
+export function mapResidentLogToCommunityEntry(entry: ResidentLogEntry): CommunityHistoryEntry {
+  const base = mapResidentLogToSecurityEntry(entry);
+  const uses = entry.usage_count ?? 0;
+  return {
+    ...base,
+    subtitle: `Resident  •  ${uses} ${uses === 1 ? 'access' : 'accesses'}`,
   };
 }

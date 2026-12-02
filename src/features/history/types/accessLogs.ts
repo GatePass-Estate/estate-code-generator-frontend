@@ -56,6 +56,8 @@ export type AccessLogHistoryParams = {
   limit?: number;
   from_date?: string;
   to_date?: string;
+  /** Estate guest history only: `true` lists subordinate (internal) guests, `false` the rest. */
+  is_subordinate?: boolean;
 };
 
 export type SecurityHistoryEntry = {
@@ -66,4 +68,10 @@ export type SecurityHistoryEntry = {
   timestamp: string;
   receiver: ReceiverType;
   user_id?: string;
+};
+
+/** One row of Admin Tools → Community History. */
+export type CommunityHistoryEntry = SecurityHistoryEntry & {
+  /** Second line under the name: who was visited (guests) or how often the code was used. */
+  subtitle: string;
 };

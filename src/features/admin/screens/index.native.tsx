@@ -23,9 +23,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AdminToolsSvg from '@/src/assets/images/admintools.svg';
 import AdminResidentsSvg from '@/src/assets/images/adminresidents.svg';
 import AdminSecuritySvg from '@/src/assets/images/adminsecurity.svg';
-import AdminIncidentResponseSvg from '@/src/assets/images/adminincidentresponse.svg';
 import SeatsSvg from '@/src/assets/images/seats.svg';
 import SeatCapacitySheet from '@/src/features/billing/components/SeatCapacitySheet';
+import RegisterUserSheet from '@/src/features/admin/components/RegisterUserSheet';
+import AdminMoreSheet from '@/src/features/admin/components/AdminMoreSheet';
+import { MoreDotsIcon } from '@/src/features/admin/components/adminToolsIcons';
 import { useAdminDashboard } from '@/src/features/admin/hooks/useAdminDashboard';
 
 export default function AdminUsersMobilePage() {
@@ -38,7 +40,6 @@ export default function AdminUsersMobilePage() {
     handleRefresh,
     handleBack,
     handleOpenBroadcast,
-    handleOpenIncidentReport,
     handleOpenAddSeats,
     handleRegisterUser,
     openUser,
@@ -54,6 +55,17 @@ export default function AdminUsersMobilePage() {
     setSeatModalVisible,
     blockedRegistrationReason,
     setBlockedRegistrationReason,
+    registerSheetVisible,
+    setRegisterSheetVisible,
+    handleManualRegistration,
+    handleSelfRegistration,
+    moreSheetVisible,
+    setMoreSheetVisible,
+    handleMoreIncidentReport,
+    handleMoreCommunityHistory,
+    handleMoreRegistrationRequests,
+    handleMoreKycSettings,
+    handleSheetDismissed,
   } = useAdminDashboard();
 
   useFocusEffect(
@@ -455,16 +467,16 @@ export default function AdminUsersMobilePage() {
                 </Text>
               </TouchableOpacity>
 
-              {/* Incident Report */}
+              {/* More */}
               <TouchableOpacity
                 style={{ alignItems: 'center', flex: 1 }}
-                onPress={handleOpenIncidentReport}
+                onPress={() => setMoreSheetVisible(true)}
                 hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
               >
                 <View
                   style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <AdminIncidentResponseSvg width={24} height={24} />
+                  <MoreDotsIcon />
                 </View>
                 <Text
                   allowFontScaling={false}
@@ -477,7 +489,7 @@ export default function AdminUsersMobilePage() {
                   }}
                   numberOfLines={1}
                 >
-                  Incident Report
+                  More
                 </Text>
               </TouchableOpacity>
             </View>
@@ -610,6 +622,25 @@ export default function AdminUsersMobilePage() {
           </View>
         </View>
       </ScrollView>
+
+      <RegisterUserSheet
+        visible={registerSheetVisible}
+        onClose={() => setRegisterSheetVisible(false)}
+        onManual={handleManualRegistration}
+        onSelfRegistration={handleSelfRegistration}
+        onDismissed={handleSheetDismissed}
+      />
+
+      <AdminMoreSheet
+        visible={moreSheetVisible}
+        onClose={() => setMoreSheetVisible(false)}
+        onIncidentReport={handleMoreIncidentReport}
+        onCommunityHistory={handleMoreCommunityHistory}
+        onRegistrationRequests={handleMoreRegistrationRequests}
+        onKycSettings={handleMoreKycSettings}
+        showKycSettings={isPrimaryAdmin}
+        onDismissed={handleSheetDismissed}
+      />
 
       {/* Seat Capacity Bottom Drawer Modal */}
       <SeatCapacitySheet

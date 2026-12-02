@@ -85,11 +85,19 @@ export function useEstateVisitorLogs(params?: AccessLogHistoryParams, enabled = 
   });
 }
 
-/** Security guest history, one page at a time. The first page renders before later pages load. */
-export function useEstateVisitorLogsInfinite(limit: number, enabled = true) {
+/**
+ * Estate guest history, one page at a time. The first page renders before later pages load.
+ * `isSubordinate` narrows it to subordinate (internal) guests, or to everyone else.
+ */
+export function useEstateVisitorLogsInfinite(
+  limit: number,
+  enabled = true,
+  isSubordinate?: boolean
+) {
   return useInfiniteQuery({
-    queryKey: queryKeys.accessLogs.estateVisitor({ infinite: true, limit }),
-    queryFn: ({ pageParam }) => getEstateVisitorLogs({ page: pageParam, limit }),
+    queryKey: queryKeys.accessLogs.estateVisitor({ infinite: true, limit, isSubordinate }),
+    queryFn: ({ pageParam }) =>
+      getEstateVisitorLogs({ page: pageParam, limit, is_subordinate: isSubordinate }),
     initialPageParam: 1,
     getNextPageParam: nextLogPage,
     enabled,

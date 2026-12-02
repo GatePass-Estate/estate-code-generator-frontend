@@ -4,7 +4,14 @@
     "details": [
       {
         "appID": "82TUZ74HC6.com.gatepassng.gms",
-        "paths": ["/activate", "/activate/*", "/auth/reset-password", "/auth/reset-password/*"]
+        "paths": [
+          "/activate",
+          "/activate/*",
+          "/auth/reset-password",
+          "/auth/reset-password/*",
+          "/register",
+          "/register/*"
+        ]
       }
     ]
   }
