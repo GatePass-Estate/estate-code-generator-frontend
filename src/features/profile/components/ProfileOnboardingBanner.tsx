@@ -6,6 +6,8 @@ type ProfileOnboardingBannerProps = {
   description: string;
   onUpload: () => void;
   buttonLabel?: string;
+  /** Shown while the estate has KYC off: leave the step for later. */
+  onSkip?: () => void;
 };
 
 export function ProfileOnboardingBanner({
@@ -13,6 +15,7 @@ export function ProfileOnboardingBanner({
   description,
   onUpload,
   buttonLabel = 'Upload',
+  onSkip,
 }: ProfileOnboardingBannerProps) {
   return (
     <View className="mb-[30px]  pt-12 w-full items-center">
@@ -26,6 +29,11 @@ export function ProfileOnboardingBanner({
       >
         <Text className="text-sm font-ubuntu-semibold text-white">{buttonLabel}</Text>
       </Pressable>
+      {onSkip ? (
+        <Pressable onPress={onSkip} accessibilityRole="button" hitSlop={12} className="mt-5">
+          <Text className="text-sm font-ubuntu-semibold text-[#113E55]">Skip for now</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

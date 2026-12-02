@@ -78,4 +78,20 @@ describe('profileLockState', () => {
         .isAwaitingApproval
     ).toBe(false);
   });
+
+  it('lets a user in an estate with KYC off skip the steps', () => {
+    const off = { ...base, verificationBlocked: false, kycRequired: false };
+    expect(profileLockState({ ...off, onboardingStep: 'photo' }).isProfileLocked).toBe(true);
+    expect(profileLockState({ ...off, onboardingStep: 'photo', skipped: true })).toEqual({
+      isProfileLocked: false,
+      isAwaitingApproval: false,
+    });
+  });
+
+  it('ignores a saved skip once the estate requires KYC again', () => {
+    expect(
+      profileLockState({ ...base, onboardingStep: 'id', kycRequired: true, skipped: true })
+        .isProfileLocked
+    ).toBe(true);
+  });
 });

@@ -100,6 +100,8 @@ export default function ProfileScreen() {
     idRejected,
     onboardingStep,
     isProfileLocked,
+    kycRequired,
+    skipKyc,
     isAwaitingApproval,
     handleAvatarPress,
     handlePhotoSelected,
@@ -408,6 +410,7 @@ export default function ProfileScreen() {
               <ProfileOnboardingBanner
                 {...ONBOARDING_COPY[onboardingStep]}
                 onUpload={handleOnboardingUpload}
+                onSkip={kycRequired ? undefined : skipKyc}
               />
             </View>
 

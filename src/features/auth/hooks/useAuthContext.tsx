@@ -1,3 +1,4 @@
+import { prefetchEstateRequireKyc } from '@/src/features/auth/hooks/useEstateRequireKyc';
 import { AppState, Platform } from 'react-native';
 import { fetchMe, disableBiometricLogin } from '@/src/features/auth/services/auth';
 import { prefetchEstateEntitlements } from '@/src/features/billing/services/entitlements';
@@ -66,6 +67,8 @@ const PUBLIC_AUTH_ROUTES = [
   '/auth/tos',
   '/auth/data-protection-policy',
   '/auth/web-portal',
+  // Self-registration links open the form without a session.
+  '/register',
   // Paystack's return page after checkout (opened outside the signed-in app).
   '/payment/callback',
 ];
@@ -78,11 +81,13 @@ const WEB_EMAIL_FLOW_ROUTES = [
   '/auth/reset-password',
   '/auth/forgot-password',
   '/auth/web-portal',
+  '/register',
 ];
 
 /** Prefetch documents, profile photo and plan entitlements without blocking navigation. */
 function prefetchUserData(user: User) {
   prefetchEstateEntitlements(user.estate_id);
+  prefetchEstateRequireKyc(user.role);
 
   const userId = user.user_id || user.id;
   if (userId) void useProfileDocumentsStore.getState().syncDocuments(userId);
