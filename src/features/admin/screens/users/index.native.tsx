@@ -22,6 +22,7 @@ import { getRoleIconHeight, getRoleIconWidth } from '@/src/shared/utils/helpers'
 import RoleIcon from '@/src/shared/components/RoleIcon';
 import { type EstateUserRoleFilter } from '@/src/features/users/hooks/estateUsers';
 import { useAllUsers } from '@/src/features/admin/hooks/useAllUsers';
+import RegistrationRequestsList from '@/src/features/admin/components/RegistrationRequestsList';
 
 type UserFilter = EstateUserRoleFilter;
 /** Multi-select: true = validated, false = non-validated. Both or neither = everyone. */
@@ -57,6 +58,8 @@ export default function AllUsersMobile() {
     onRoleChange,
     validationStatuses,
     onValidationChange,
+    selfRegistrants,
+    onSelfRegistrantsChange,
     hasActiveAdvancedFilter,
     filterVisible,
     setFilterVisible,
@@ -177,7 +180,9 @@ export default function AllUsersMobile() {
       </View>
 
       <View className="mt-[17px] flex-1" style={{ borderTopColor: '#9B9797', borderTopWidth: 0.3 }}>
-        {loading ? (
+        {selfRegistrants ? (
+          <RegistrationRequestsList roles={selectedFilters} />
+        ) : loading ? (
           <View className="flex-1 items-center justify-center">
             <CircleLoader size={32} />
             <Text className="mt-3 text-[14px] text-grey font-inter-regular">Loading users...</Text>
@@ -266,8 +271,10 @@ export default function AllUsersMobile() {
         visible={filterVisible}
         validationStatuses={validationStatuses}
         selectedRoles={selectedFilters}
+        selfRegistrants={selfRegistrants}
         onClose={() => setFilterVisible(false)}
         onValidationChange={onValidationChange}
+        onSelfRegistrantsChange={onSelfRegistrantsChange}
         onRoleChange={onRoleChange}
       />
     </SafeAreaView>
@@ -278,15 +285,19 @@ function AdvancedFilterSheet({
   visible,
   validationStatuses,
   selectedRoles,
+  selfRegistrants,
   onClose,
   onValidationChange,
+  onSelfRegistrantsChange,
   onRoleChange,
 }: {
   visible: boolean;
   validationStatuses: ValidationStatus[];
   selectedRoles: UserFilter[];
+  selfRegistrants: boolean;
   onClose: () => void;
   onValidationChange: (value: ValidationStatus) => void;
+  onSelfRegistrantsChange: () => void;
   onRoleChange: (value: UserFilter | null) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -299,13 +310,15 @@ function AdvancedFilterSheet({
         onClose={onClose}
         scrimClassName="flex-1 justify-end"
         scrimProps={{ accessibilityLabel: 'Close filters' }}
-        panelClassName="bg-[#F6F7F7] rounded-t-[40px] px-5"
-        panelStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 16 }}
+        panelClassName="bg-[#F6F7F7] rounded-t-[40px] px-[30px]"
+        // The Figma sheet is 475pt tall, so the sheet keeps that height even when its content is shorter.
+        panelStyle={{ minHeight: 475, paddingBottom: Math.max(insets.bottom, 24) + 16 }}
       >
-        <Text className="mt-2 text-[14px] leading-[14px] text-[#878686] font-inter-light">
+        {/* The grabber is 34px tall with the handle centred, so this top margin puts the label ~54px below the handle. */}
+        <Text className="mt-[40.5px] text-[14px] leading-[14px] text-[#878686] font-inter-light">
           Validation Status
         </Text>
-        <View className="mt-4 flex-row flex-wrap items-center gap-3">
+        <View className="mt-4 flex-row flex-wrap items-center gap-x-3 gap-y-2">
           <FilterSheetChip
             label="Validated Account"
             width={121}
@@ -318,9 +331,15 @@ function AdvancedFilterSheet({
             active={validationStatuses.includes(false)}
             onPress={() => onValidationChange(false)}
           />
+          <FilterSheetChip
+            label="Self-Registrants"
+            width={110}
+            active={selfRegistrants}
+            onPress={onSelfRegistrantsChange}
+          />
         </View>
 
-        <View className="my-5 border-t-[0.5px] border-grey" />
+        <View className="my-[15px] h-0 border-t-[0.5px] border-[#D3D3D3]" />
 
         <Text className="text-[14px] leading-[14px] text-[#878686] font-inter-light">
           User Role

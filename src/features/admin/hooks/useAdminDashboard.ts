@@ -125,6 +125,9 @@ export function useAdminDashboard() {
   const [seatModalVisible, setSeatModalVisible] = useState(false);
   const [blockedRegistrationReason, setBlockedRegistrationReason] =
     useState<RegistrationBlockReason | null>(null);
+  const [registerSheetVisible, setRegisterSheetVisible] = useState(false);
+  const [moreSheetVisible, setMoreSheetVisible] = useState(false);
+  const pendingSheetActionRef = useRef<(() => void) | null>(null);
 
   const handleOpenAddSeats = () => {
     if (isPrimaryAdmin) {
@@ -144,7 +147,45 @@ export function useAdminDashboard() {
       setBlockedRegistrationReason(reason);
       return;
     }
-    router.push('/admin/users/add');
+    setRegisterSheetVisible(true);
+  };
+
+  /** Runs a sheet's choice once it has finished closing, so the push never races the dismiss. */
+  const chooseFromSheet = (hide: () => void, action: () => void) => {
+    pendingSheetActionRef.current = action;
+    hide();
+  };
+  const chooseFromRegisterSheet = (action: () => void) =>
+    chooseFromSheet(() => setRegisterSheetVisible(false), action);
+  const chooseFromMoreSheet = (action: () => void) =>
+    chooseFromSheet(() => setMoreSheetVisible(false), action);
+
+  const handleManualRegistration = () =>
+    chooseFromRegisterSheet(() => router.push('/admin/users/add'));
+
+  const handleSelfRegistration = () =>
+    chooseFromRegisterSheet(() => {
+      if (!isPrimaryAdmin) {
+        showContactAdminNotice(
+          'guest_management',
+          'Only the primary admin can generate registration links.'
+        );
+        return;
+      }
+      router.push('/admin/users/self-registration');
+    });
+
+  const handleMoreIncidentReport = () => chooseFromMoreSheet(() => void handleOpenIncidentReport());
+
+  const handleMoreCommunityHistory = () =>
+    chooseFromMoreSheet(() => router.push('/admin/community-history'));
+
+  const handleMoreKycSettings = () => chooseFromMoreSheet(() => router.push('/admin/kyc-settings'));
+
+  const handleSheetDismissed = () => {
+    const action = pendingSheetActionRef.current;
+    pendingSheetActionRef.current = null;
+    action?.();
   };
 
   const openUser = (item: User) => {
@@ -181,5 +222,15 @@ export function useAdminDashboard() {
     setSeatModalVisible,
     blockedRegistrationReason,
     setBlockedRegistrationReason,
+    registerSheetVisible,
+    setRegisterSheetVisible,
+    handleManualRegistration,
+    handleSelfRegistration,
+    moreSheetVisible,
+    setMoreSheetVisible,
+    handleMoreIncidentReport,
+    handleMoreCommunityHistory,
+    handleMoreKycSettings,
+    handleSheetDismissed,
   };
 }

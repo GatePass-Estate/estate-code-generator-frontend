@@ -11,6 +11,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { cssInterop } from 'nativewind';
 import { BlurView } from 'expo-blur';
 import { NavigationBar as AndroidNavigationBar } from 'expo-navigation-bar';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,6 +24,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// On the web a reanimated view drops `className`, so the sheet lost its padding (title and rows
+// touched the edges). Registering it makes the class apply there like it does on a phone.
+if (Platform.OS === 'web') cssInterop(Animated.View, { className: 'style' });
 
 type BottomSheetProps = {
   visible: boolean;

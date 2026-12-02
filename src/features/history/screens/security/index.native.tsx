@@ -126,12 +126,8 @@ export default function AccessLogScreen() {
   const router = useRouter();
   const [mode, setMode] = useState<HistoryMode>('visitor');
   const [refreshing, setRefreshing] = useState(false);
-  const visitorLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'visitor', {
-    is_subordinate: false,
-  });
-  const subordinateLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'subordinate', {
-    is_subordinate: true,
-  });
+  const visitorLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'visitor', false);
+  const subordinateLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'subordinate', true);
   const residentLogs = useEstateResidentLogsInfinite(PAGE_SIZE, mode === 'resident');
   const activeQuery =
     mode === 'resident' ? residentLogs : mode === 'subordinate' ? subordinateLogs : visitorLogs;

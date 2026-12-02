@@ -103,6 +103,15 @@ export const queryKeys = {
     byId: (userId: string) => ['users', 'by-id', userId] as const,
     byIdAdmin: (userId: string) => ['users', 'by-id-admin', userId] as const,
   },
+  registrationLinks: {
+    all: ['registration-links'] as const,
+  },
+  estateSettings: {
+    all: ['estate-settings'] as const,
+  },
+  registrationRequests: {
+    all: ['registration-requests'] as const,
+  },
   requests: {
     all: ['edit-requests'] as const,
     list: (params?: unknown) => ['edit-requests', 'list', params] as const,
