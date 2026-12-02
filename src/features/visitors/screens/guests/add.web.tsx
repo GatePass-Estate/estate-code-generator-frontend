@@ -32,15 +32,19 @@ export default function AddGuestWeb() {
   const {
     name,
     setName,
+    email,
+    setEmail,
+    notes,
+    setNotes,
     gender: selectedGender,
     setGender: setSelectedGender,
     relationship: selectedRelationships,
     setRelationship: setSelectedRelationships,
     otherRelationship,
     setOtherRelationship,
-    setSaveToList,
+    saveTarget,
+    setSaveTarget,
     saving: running,
-    saveGuest,
     generateCode,
   } = useAddGuest({
     platform: 'web',
@@ -50,10 +54,6 @@ export default function AddGuestWeb() {
   const { width } = useWindowDimensions();
 
   const isLargeScreen = width > getWidthBreakpoint();
-
-  function handleSaveGuest() {
-    void saveGuest();
-  }
 
   function handleGenerateCode() {
     void generateCode();
@@ -93,6 +93,20 @@ export default function AddGuestWeb() {
               placeholder="Enter guest name"
               value={name}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+              className="input-style-web"
+            />
+          </div>
+
+          <div className="input-group-web">
+            <label htmlFor="email" className="input-label-web">
+              Email Address (Optional)
+            </label>
+            <input
+              name="email"
+              type="email"
+              placeholder="Enter guest email"
+              value={email}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
               className="input-style-web"
             />
           </div>
@@ -166,33 +180,44 @@ export default function AddGuestWeb() {
               />
             </div>
           )}
+
+          <div className="input-group-web">
+            <label htmlFor="notes" className="input-label-web">
+              Additional Notes (Optional)
+            </label>
+            <textarea
+              name="notes"
+              placeholder="Add a note for security..."
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="input-style-web min-h-[96px]"
+            />
+          </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-4">
-          <input
-            type="checkbox"
-            name="saveDetails"
-            id="saveDetails"
-            className="mt-1 p-2 h-4 w-4 border-2 outline-2 border-primary outline-primary"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              const { checked } = e.target;
-              setSaveToList(checked);
-            }}
-          />
-          <label htmlFor="saveDetails" className="mt-1">
-            <span className="text-dark-teal text-sm">Save details to my guest list</span>
+        <div className="input-group-web mt-4">
+          <label htmlFor="saveTarget" className="input-label-web">
+            Save to
           </label>
+          <select
+            id="saveTarget"
+            name="saveTarget"
+            value={saveTarget}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+              const next = e.target.value;
+              if (next === 'none' || next === 'guest' || next === 'subordinate') {
+                setSaveTarget(next);
+              }
+            }}
+            className="input-style-web"
+          >
+            <option value="none">Do not save to a list</option>
+            <option value="guest">Guest List</option>
+            <option value="subordinate">Subordinate List</option>
+          </select>
         </div>
 
         <div className={`mt-7 flex flex-row justify-end gap-3 ${!isLargeScreen && '!mb-32'}`}>
-          <button
-            className={`bg-dark-teal rounded-md px-10 py-3 ${running && 'cursor-not-allowed opacity-75'}`}
-            disabled={running}
-            onClick={handleSaveGuest}
-          >
-            <p className="text-white text-sm font-semibold">Save Guest</p>
-          </button>
-
           <button
             className={`bg-primary rounded-md px-10 py-3 ${running && 'cursor-not-allowed opacity-75'}`}
             disabled={running}

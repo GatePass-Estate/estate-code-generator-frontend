@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
   FormChevronRightIcon,
   UpcomingCalendarIcon,
@@ -74,18 +75,6 @@ const resolveCustomPeriod = (start: Date | null, end: Date | null, now: Date): P
   return { period: { start: startsNow ? null : start, end } };
 };
 
-const atCurrentClock = () => {
-  const d = new Date();
-  d.setSeconds(0, 0);
-  return d;
-};
-
-const oneHourLaterClock = () => {
-  const d = atCurrentClock();
-  d.setHours(d.getHours() + 1);
-  return d;
-};
-
 /** Cache service expects ``YYYY-MM-DD HH:MM:SS.mmm+0000``: a real UTC instant. */
 const toBackendUtc = (date: Date) => {
   const pad = (n: number, len = 2) => String(n).padStart(len, '0');
@@ -124,6 +113,9 @@ export default function SetAccessCodeDurationScreen() {
     relationship?: string;
     gender?: string;
     saveGuest?: string;
+    email?: string;
+    notes?: string;
+    isSubordinate?: string;
   }>();
 
   const visitorName = params.visitorName?.trim() || 'Guest';
@@ -134,77 +126,46 @@ export default function SetAccessCodeDurationScreen() {
   ) as RelationshipType;
   const gender = (GENDERS.has(genderParam) ? genderParam : 'prefer_not_to_say') as GenderType;
   const shouldSaveGuest = params.saveGuest === 'true';
+  const guestEmail = params.email?.trim() || '';
+  const additionalNote = params.notes?.trim() || '';
+  const isSubordinate = params.isSubordinate === 'true';
+  const [shareToEmail, setShareToEmail] = useState(false);
 
   // Duration lives outside the tab navigator (shared-screens); no tab bar to hide.
-
-  const [durationEnabled, setDurationEnabled] = useState(false);
+  // Figma: start/end dates always visible (no Set Duration toggle).
   const [startDate, setStartDate] = useState<Date | null>(null);
-  // "Now" is resolved when the code is generated, so a start picked earlier can't have passed.
-  const [startNow, setStartNow] = useState(true);
   const [endDate, setEndDate] = useState<Date | null>(null);
-  // Until the user picks an end, a start-now duration is "an hour from now" and follows the clock.
-  const [endEdited, setEndEdited] = useState(false);
-  const [windowEnabled, setWindowEnabled] = useState(false);
-  const [windowStart, setWindowStart] = useState(atCurrentClock);
-  const [windowEnd, setWindowEnd] = useState(oneHourLaterClock);
-  // Until the user picks times, the window is "from now for an hour" and follows the clock.
+  const [windowEnabled, setWindowEnabled] = useState(true);
+  const [windowStart, setWindowStart] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [windowEnd, setWindowEnd] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
   const [windowEdited, setWindowEdited] = useState(false);
   const [dateTarget, setDateTarget] = useState<DateTarget | null>(null);
   const [timeSheetVisible, setTimeSheetVisible] = useState(false);
   const [generating, setGenerating] = useState(false);
 
-  const effectiveStart = startNow ? new Date() : startDate;
-  const durationHours = formatDurationHours(effectiveStart, endDate);
+  const hasCustomDuration = Boolean(startDate && endDate);
+  const durationHours = formatDurationHours(startDate, endDate);
   const windowTimesDiffer = formatClock(windowStart) !== formatClock(windowEnd);
-  const usesValidityWindow = windowEnabled && windowTimesDiffer;
+  const usesValidityWindow = windowEnabled && windowEdited && windowTimesDiffer;
   const canGenerate = Boolean(user_id && estate_id);
 
   const datePickerValue = useMemo(() => {
-    if (dateTarget === 'start') return (startNow ? null : startDate) ?? new Date();
-    if (dateTarget === 'end') return endDate ?? (startNow ? null : startDate) ?? new Date();
+    if (dateTarget === 'start') return startDate ?? new Date();
+    if (dateTarget === 'end') return endDate ?? startDate ?? new Date();
     return new Date();
-  }, [dateTarget, endDate, startDate, startNow]);
+  }, [dateTarget, endDate, startDate]);
 
-  useEffect(() => {
-    // Paused while the time sheet is open: it re-reads these values and would reset a pick.
-    if (!windowEnabled || windowEdited || timeSheetVisible) return;
-    const sync = () => {
-      const start = atCurrentClock();
-      const end = oneHourLaterClock();
-      setWindowStart((prev) => (formatClock(prev) === formatClock(start) ? prev : start));
-      setWindowEnd((prev) => (formatClock(prev) === formatClock(end) ? prev : end));
-    };
-    sync();
-    const id = setInterval(sync, 5_000);
-    return () => clearInterval(id);
-  }, [windowEnabled, windowEdited, timeSheetVisible]);
-
-  useEffect(() => {
-    if (!durationEnabled || !startNow || endEdited || dateTarget) return;
-    const sync = () => {
-      const next = new Date(Date.now() + HOUR_MS);
-      setEndDate((prev) => (prev && formatClock(prev) === formatClock(next) ? prev : next));
-    };
-    sync();
-    const id = setInterval(sync, 5_000);
-    return () => clearInterval(id);
-  }, [durationEnabled, startNow, endEdited, dateTarget]);
-
-  const handleDurationToggle = (next: boolean) => {
-    if (!next) {
-      setDurationEnabled(false);
-      return;
-    }
+  const openDatePicker = (target: DateTarget) => {
     if (!requestCodeAccess()) return;
-    setDurationEnabled(true);
-    setStartNow(true);
-    setEndEdited(false);
-    if (!startDate || !endDate) {
-      const start = new Date();
-      const end = new Date(start.getTime() + HOUR_MS);
-      setStartDate(start);
-      setEndDate(end);
-    }
+    setDateTarget(target);
   };
 
   const handleWindowToggle = (next: boolean) => {
@@ -219,13 +180,12 @@ export default function SetAccessCodeDurationScreen() {
   const handleGenerate = useCallback(async () => {
     if (!user_id || !estate_id) return;
     // The plan may have changed since the toggles were switched on.
-    if ((durationEnabled || usesValidityWindow) && !requestCodeAccess()) return;
+    if ((hasCustomDuration || usesValidityWindow) && !requestCodeAccess()) return;
 
     const now = new Date();
     let customPeriod: Period | null = null;
-    if (durationEnabled) {
-      const end = startNow && !endEdited ? new Date(now.getTime() + HOUR_MS) : endDate;
-      const resolved = resolveCustomPeriod(startNow ? now : startDate, end, now);
+    if (hasCustomDuration) {
+      const resolved = resolveCustomPeriod(startDate, endDate, now);
       if ('error' in resolved) {
         Alert.alert(resolved.error.title, resolved.error.message);
         return;
@@ -241,6 +201,10 @@ export default function SetAccessCodeDurationScreen() {
         visitor_fullname: visitorName,
         relationship_with_resident: relationship,
         gender,
+        is_subordinate: isSubordinate,
+        additional_note: additionalNote || null,
+        guest_email: guestEmail || null,
+        send_code_to_email: Boolean(shareToEmail && guestEmail),
         validity_period: customPeriod
           ? {
               start: customPeriod.start ? toBackendUtc(customPeriod.start) : null,
@@ -249,23 +213,31 @@ export default function SetAccessCodeDurationScreen() {
           : null,
         validity_window: usesValidityWindow
           ? {
-              start: toUtcClock(windowEdited ? windowStart : atCurrentClock()),
-              end: toUtcClock(windowEdited ? windowEnd : oneHourLaterClock()),
+              start: toUtcClock(windowStart),
+              end: toUtcClock(windowEnd),
             }
           : null,
         receiver: 'visitor',
       });
 
-      // PERF-18: navigate as soon as the code exists; persist the guest in the background.
+      // Add Guest already saves on Continue when a list target is chosen.
+      // Keep this path for older deep links that still pass saveGuest=true.
       if (shouldSaveGuest) {
-        void createGuestMutation
-          .mutateAsync({
+        try {
+          await createGuestMutation.mutateAsync({
             resident_id: user_id,
             guest_name: visitorName,
             relationship,
             gender,
-          })
-          .catch(() => {});
+            email: guestEmail || null,
+            is_subordinate: isSubordinate,
+          });
+        } catch (error) {
+          Alert.alert(
+            isSubordinate ? 'Could not save subordinate' : 'Could not save guest',
+            errorMessage(error)?.trim() || 'Your code was created, but saving to the list failed.'
+          );
+        }
       }
 
       const startsAt = customPeriod?.start ?? now;
@@ -274,7 +246,8 @@ export default function SetAccessCodeDurationScreen() {
         startsAt,
         customPeriod?.end ?? parseLogDate(result.valid_until)
       );
-      router.push({
+      // Replace Duration so Back on the invite cannot return to this form.
+      router.replace({
         pathname: '/invite',
         params: {
           code: result.hashed_code,
@@ -282,6 +255,7 @@ export default function SetAccessCodeDurationScreen() {
           address: `${home_address ?? ''}, ${estate_name ?? ''}`.replace(/^,\s*|,\s*$/g, ''),
           timeframe,
           date: formattedDate,
+          email: guestEmail,
           // Back from share: Active Codes on home, or History → Upcoming.
           returnTo: isUpcoming ? 'upcoming' : 'active',
         },
@@ -295,24 +269,25 @@ export default function SetAccessCodeDurationScreen() {
       setGenerating(false);
     }
   }, [
+    additionalNote,
     createGuestMutation,
-    durationEnabled,
     endDate,
-    endEdited,
     estate_id,
     estate_name,
     gender,
     generateCodeMutation,
+    guestEmail,
+    hasCustomDuration,
     home_address,
+    isSubordinate,
     relationship,
     requestCodeAccess,
+    shareToEmail,
     shouldSaveGuest,
     startDate,
-    startNow,
     user_id,
     usesValidityWindow,
     visitorName,
-    windowEdited,
     windowEnd,
     windowStart,
   ]);
@@ -322,14 +297,12 @@ export default function SetAccessCodeDurationScreen() {
       <CodeDateTimePicker
         mode={dateTarget}
         value={datePickerValue}
-        minDate={dateTarget === 'end' ? effectiveStart : null}
+        minDate={dateTarget === 'end' ? startDate : null}
         onBack={() => setDateTarget(null)}
         onSet={(next) => {
           if (dateTarget === 'start') {
             setStartDate(next);
-            setStartNow(false);
           } else {
-            setEndEdited(true);
             setEndDate(next);
           }
           setDateTarget(null);
@@ -356,58 +329,35 @@ export default function SetAccessCodeDurationScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
-        <PlanSwitchRow
-          icon={<UpcomingCalendarIcon width={16} height={16} />}
-          label="Set Duration"
-          value={durationEnabled}
-          onValueChange={handleDurationToggle}
+        <DateTimeRow
+          date={startDate}
+          placeholder="Enter Start Date"
+          onPress={() => openDatePicker('start')}
         />
-        <Text className="mt-[9px] px-[11px] text-caption font-inter-regular text-grey">
-          Set the duration for which your guest’s access code will be active.
+
+        <View className="mt-2 mb-4 flex-row items-center px-[41px]">
+          <View className="h-px flex-1 bg-[#878686]/30" />
+          <Text className="w-8 text-center text-[10px] font-ubuntu-medium tracking-[-0.24px] text-[#878686]">
+            to
+          </Text>
+          <View className="h-px flex-1 bg-[#878686]/30" />
+        </View>
+
+        <DateTimeRow
+          date={endDate}
+          placeholder="Enter End Date"
+          onPress={() => openDatePicker('end')}
+        />
+
+        <Text
+          className={`mt-[9px] px-1 text-caption font-inter-regular ${
+            durationHours != null ? 'text-orange' : 'text-[#878686]'
+          }`}
+        >
+          {durationHours != null
+            ? `Duration:  ${durationHours === 1 ? '1hour' : `${durationHours} hours`}`
+            : 'Duration:  --'}
         </Text>
-
-        <Expand open={durationEnabled}>
-          <View className="mt-[30px]">
-            <DateTimeRow
-              date={startDate}
-              isNow={startNow}
-              placeholder="Enter Start Date"
-              onPress={() => setDateTarget('start')}
-            />
-            {!startNow ? (
-              <Pressable
-                onPress={() => setStartNow(true)}
-                className="mt-2 self-end rounded-full bg-[#E5F6FF] px-3 py-1.5"
-              >
-                <Text className="text-caption font-inter-medium text-primary">Start now</Text>
-              </Pressable>
-            ) : null}
-
-            <View className="mt-2 mb-4 flex-row items-center px-[41px]">
-              <View className="h-px flex-1 bg-[#878686]/30" />
-              <Text className="w-8 text-center text-[10px] font-ubuntu-medium tracking-[-0.24px] text-[#878686]">
-                to
-              </Text>
-              <View className="h-px flex-1 bg-[#878686]/30" />
-            </View>
-
-            <DateTimeRow
-              date={endDate}
-              placeholder="Enter End Date"
-              onPress={() => setDateTarget('end')}
-            />
-
-            <Text
-              className={`mt-[9px] px-1 text-caption font-inter-regular ${
-                durationHours != null ? 'text-orange' : 'text-[#878686]'
-              }`}
-            >
-              {durationHours != null
-                ? `Duration:  ${durationHours === 1 ? '1hour' : `${durationHours} hours`}`
-                : 'Duration:  --'}
-            </Text>
-          </View>
-        </Expand>
 
         <View className="mt-[30px]">
           <PlanSwitchRow
@@ -417,7 +367,7 @@ export default function SetAccessCodeDurationScreen() {
             onValueChange={handleWindowToggle}
           />
           <Text className="mt-[9px] px-[11px] text-caption font-inter-regular text-grey">
-            Set the time frame for which your guest’s access code will be valid during the day
+            Set the time frame for which your guest’s access code will be valid during the day.
           </Text>
         </View>
 
@@ -430,37 +380,57 @@ export default function SetAccessCodeDurationScreen() {
             <Text className="w-full text-center text-sm font-inter-medium text-[#878686]">
               Validity Window
             </Text>
-            <View className="w-[217px] items-center px-4 py-2">
-              <View className="w-[201px] flex-row items-center justify-between">
-                <View className="w-[41px] items-center" style={{ gap: 6 }}>
-                  <Text className="h-[14px] w-[77px] text-center text-caption font-inter-regular text-[#878686]">
-                    START HOUR
-                  </Text>
-                  <Text
-                    className="w-[107px] text-center font-ubuntu-medium text-primary"
-                    style={{ fontSize: 34.18, lineHeight: 41 }}
-                  >
-                    {formatClock(windowStart)}
-                  </Text>
-                </View>
-                <View className="h-[10px] w-[14px] items-center justify-center">
-                  <ValidityWindowArrowIcon width={14} height={10} />
-                </View>
-                <View className="w-[41px] items-center" style={{ gap: 6 }}>
-                  <Text className="w-[81px] text-center text-caption font-inter-regular text-[#878686]">
-                    END HOUR
-                  </Text>
-                  <Text
-                    className="w-[101px] text-center font-ubuntu-medium text-primary"
-                    style={{ fontSize: 34.18, lineHeight: 41 }}
-                  >
-                    {formatClock(windowEnd)}
-                  </Text>
-                </View>
+            <View className="w-full max-w-[280px] flex-row items-center justify-center gap-[18px] self-center px-4 py-2">
+              <View className="min-w-0 flex-1 items-center" style={{ gap: 6 }}>
+                <Text className="text-center text-caption font-inter-regular text-[#878686]">
+                  START HOUR
+                </Text>
+                <Text
+                  className="text-center font-ubuntu-medium text-primary"
+                  style={{ fontSize: 34.18, lineHeight: 41 }}
+                >
+                  {formatClock(windowStart)}
+                </Text>
+              </View>
+              <View className="items-center justify-center pt-3.5">
+                <ValidityWindowArrowIcon width={14} height={10} />
+              </View>
+              <View className="min-w-0 flex-1 items-center" style={{ gap: 6 }}>
+                <Text className="text-center text-caption font-inter-regular text-[#878686]">
+                  END HOUR
+                </Text>
+                <Text
+                  className="text-center font-ubuntu-medium text-primary"
+                  style={{ fontSize: 34.18, lineHeight: 41 }}
+                >
+                  {formatClock(windowEnd)}
+                </Text>
               </View>
             </View>
           </Pressable>
         </Expand>
+
+        {/* Figma: always show share checkbox; send only runs when an email was provided. */}
+        <Pressable
+          onPress={() => setShareToEmail((prev) => !prev)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: shareToEmail }}
+          className="mt-6 flex-row items-center gap-2.5 self-start py-1"
+        >
+          <View
+            className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${
+              shareToEmail ? 'bg-primary' : 'bg-transparent'
+            }`}
+          >
+            {shareToEmail ? <MaterialIcons name="check" size={14} color="#F6F7F7" /> : null}
+          </View>
+          <Text
+            className="text-[12px] font-inter-medium leading-[16px] text-primary"
+            style={{ includeFontPadding: false }}
+          >
+            Also Share to Guest Email
+          </Text>
+        </Pressable>
 
         <View className="mt-auto w-full pt-10">
           <PlanNoticeSlot {...codeNoticeProps}>
@@ -525,13 +495,10 @@ function DateTimeRow({
   date,
   placeholder,
   onPress,
-  isNow = false,
 }: {
   date: Date | null;
   placeholder: string;
   onPress: () => void;
-  /** Shows "Now" instead of a date (the start is the moment the code is generated). */
-  isNow?: boolean;
 }) {
   return (
     <Pressable
@@ -540,9 +507,7 @@ function DateTimeRow({
     >
       <View className="min-w-0 flex-1 flex-row items-center gap-4">
         <UpcomingCalendarIcon width={16} height={16} />
-        {isNow ? (
-          <Text className="flex-1 text-sm font-inter-medium text-primary">Now</Text>
-        ) : date ? (
+        {date ? (
           <Text className="flex-1 text-sm font-inter-light text-primary" numberOfLines={1}>
             {formatDatePart(date)}
           </Text>
@@ -551,7 +516,7 @@ function DateTimeRow({
         )}
       </View>
       <View className="ml-2 flex-row items-center">
-        {date && !isNow ? (
+        {date ? (
           <Text className="mr-1 text-sm font-inter-medium text-primary">{formatClock(date)}</Text>
         ) : null}
         <FormChevronRightIcon width={20} height={20} />

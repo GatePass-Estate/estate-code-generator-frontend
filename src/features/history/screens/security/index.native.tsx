@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
-import AnimatedPillTabs from '@/src/shared/components/AnimatedPillTabs';
 import {
   compareLogDatesDesc,
   formatAccessCodeWithSpace,
@@ -29,10 +28,46 @@ import {
 import { SecurityHistoryEntry } from '@/src/features/history/types/accessLogs';
 import SecurityTabBar from '@/src/features/scanner/components/SecurityTabBar';
 
-type HistoryMode = 'visitor' | 'resident';
+type HistoryMode = 'visitor' | 'resident' | 'subordinate';
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
+
+function HistoryModeTabs({
+  value,
+  onChange,
+}: {
+  value: HistoryMode;
+  onChange: (next: HistoryMode) => void;
+}) {
+  const options: { value: HistoryMode; label: string }[] = [
+    { value: 'visitor', label: 'Guest History' },
+    { value: 'resident', label: 'Resident History' },
+    { value: 'subordinate', label: 'Subordinate History' },
+  ];
+  return (
+    <View className="mb-[17px] flex-row flex-wrap justify-center gap-2 self-center px-2">
+      {options.map((option) => {
+        const active = value === option.value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            className={`rounded-full px-3 py-2 ${active ? 'bg-[#D7E8F0]' : 'bg-white'}`}
+          >
+            <Text
+              className={`text-caption font-inter-medium ${
+                active ? 'text-[#113E55]' : 'text-[#878686]'
+              }`}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 const capitalizeWords = (value: string) =>
   value
@@ -91,13 +126,26 @@ export default function AccessLogScreen() {
   const router = useRouter();
   const [mode, setMode] = useState<HistoryMode>('visitor');
   const [refreshing, setRefreshing] = useState(false);
-  const visitorLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'visitor');
+  const visitorLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'visitor', {
+    is_subordinate: false,
+  });
+  const subordinateLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'subordinate', {
+    is_subordinate: true,
+  });
   const residentLogs = useEstateResidentLogsInfinite(PAGE_SIZE, mode === 'resident');
-  const activeQuery = mode === 'visitor' ? visitorLogs : residentLogs;
+  const activeQuery =
+    mode === 'resident' ? residentLogs : mode === 'subordinate' ? subordinateLogs : visitorLogs;
   const logs = useMemo(() => {
     if (mode === 'visitor') {
       if (visitorLogs.isError || !visitorLogs.data) return [];
       return visitorLogs.data.pages
+        .flatMap((page) => page.items)
+        .map(mapVisitorLogToSecurityEntry)
+        .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
+    }
+    if (mode === 'subordinate') {
+      if (subordinateLogs.isError || !subordinateLogs.data) return [];
+      return subordinateLogs.data.pages
         .flatMap((page) => page.items)
         .map(mapVisitorLogToSecurityEntry)
         .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
@@ -107,7 +155,15 @@ export default function AccessLogScreen() {
       .flatMap((page) => page.items)
       .map(mapResidentLogToSecurityEntry)
       .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
-  }, [mode, visitorLogs.data, visitorLogs.isError, residentLogs.data, residentLogs.isError]);
+  }, [
+    mode,
+    visitorLogs.data,
+    visitorLogs.isError,
+    subordinateLogs.data,
+    subordinateLogs.isError,
+    residentLogs.data,
+    residentLogs.isError,
+  ]);
   const loading = activeQuery.isLoading;
   const { hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = activeQuery;
   const loadMore = useCallback(() => {
@@ -158,17 +214,7 @@ export default function AccessLogScreen() {
       />
 
       <View style={{ flex: 1, paddingTop: 24 }}>
-        <AnimatedPillTabs
-          style={{ alignSelf: 'center', marginBottom: 17 }}
-          options={[
-            { value: 'visitor', label: 'Guest History' },
-            { value: 'resident', label: 'Resident History' },
-          ]}
-          value={mode}
-          onChange={switchMode}
-          width={296}
-          activeWidth={148}
-        />
+        <HistoryModeTabs value={mode} onChange={switchMode} />
 
         {loading ? (
           <ScreenLoading />
@@ -218,7 +264,9 @@ export default function AccessLogScreen() {
                   <EmptyListMessage className="px-6 text-grey">
                     {mode === 'resident'
                       ? 'No resident access logs yet.'
-                      : 'No guest access logs found.'}
+                      : mode === 'subordinate'
+                        ? 'No subordinate access logs yet.'
+                        : 'No guest access logs found.'}
                   </EmptyListMessage>
                 }
               />

@@ -20,6 +20,8 @@ export interface Guest {
   gender: GenderType;
   guest_phone_number: string | null;
   relationship: RelationshipType;
+  email?: string | null;
+  is_subordinate?: boolean;
   created_at: string;
   updated_at: string;
   is_deleted: boolean;
@@ -42,11 +44,42 @@ export type CreateGuestPayload = {
   gender: string;
   relationship: string;
   resident_id: string;
+  guest_phone_number?: string | null;
+  email?: string | null;
+  is_subordinate?: boolean;
+};
+
+export type UpdateGuestPayload = {
+  guest_name?: string | null;
+  guest_phone_number?: string | null;
+  gender?: string | null;
+  relationship?: string | null;
+  email?: string | null;
+  is_subordinate?: boolean | null;
 };
 
 export type CreateGuestApiResponse = {
   id: string;
   created_at: string;
+};
+
+export type UpdateGuestApiResponse = {
+  id: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ListGuestsParams = {
+  page?: number;
+  limit?: number;
+  guest_name?: string;
+  guest_phone_number?: string;
+  guest_gender?: string;
+  relationship?: string;
+  email?: string;
+  is_subordinate?: boolean;
+  from_date?: string;
+  to_date?: string;
 };
 
 export type GuestDetails = {
@@ -59,4 +92,5 @@ export type GuestDetails = {
   resident_phone_number: string;
   code: string;
   isResident: boolean;
+  is_subordinate?: boolean;
 };

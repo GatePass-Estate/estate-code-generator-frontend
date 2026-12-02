@@ -16,6 +16,15 @@ export const RELATIONSHIP_OPTIONS: { label: string; value: Exclude<RelationshipT
   { label: 'Other', value: 'other' },
 ];
 
+/** Mutually exclusive: save to neither (code only), guest list, or subordinate list. */
+export type GuestSaveTarget = 'none' | 'guest' | 'subordinate';
+
+export const SAVE_TARGET_OPTIONS: { label: string; value: GuestSaveTarget }[] = [
+  { label: 'Do not save to a list', value: 'none' },
+  { label: 'Guest List', value: 'guest' },
+  { label: 'Subordinate List', value: 'subordinate' },
+];
+
 export type AddGuestForm = {
   name: string;
   gender: GenderType;

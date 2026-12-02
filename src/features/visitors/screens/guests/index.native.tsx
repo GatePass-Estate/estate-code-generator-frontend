@@ -32,6 +32,8 @@ import {
   ListPlaceholder,
 } from '@/src/shared/components/lists/ListStates';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
+import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
+import { isSubordinateGuest, listRememberedGuests } from '@/src/features/visitors/utils/guestFlags';
 
 const GUEST_PAGE_SIZE = 20;
 
@@ -47,11 +49,24 @@ const MyGuestMobile = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [accessReady, setAccessReady] = useState(false);
   const { requestAccessWhenReady } = useFeatureGate('guest_management', { notice: 'floating' });
-  const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, { enabled: accessReady });
+  // Unfiltered list shared with Subordinates; split client-side so a mark-as-subordinate
+  // update is visible immediately without depending on a separate filtered query cache.
+  const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, {
+    enabled: accessReady,
+  });
   const deleteGuestMutation = useDeleteGuest();
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
-  const guests = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  const guests = useMemo(() => {
+    const fromApi = (data?.pages.flatMap((page) => page.items) ?? []).filter(
+      (guest) => !isSubordinateGuest(guest)
+    );
+    const byId = new Map(fromApi.map((guest) => [guest.id, guest]));
+    for (const guest of listRememberedGuests()) {
+      if (!byId.has(guest.id)) byId.set(guest.id, guest);
+    }
+    return [...byId.values()];
+  }, [data]);
   const loading = !accessReady || (isFetching && !isFetchingNextPage);
   const deleting = deleteGuestMutation.isPending;
   const isFocused = useIsFocused();
@@ -124,10 +139,14 @@ const MyGuestMobile = () => {
     name,
     relationship_with_resident,
     gender,
+    email,
+    isSubordinate,
   }: {
     name: string;
     gender: GenderType;
     relationship_with_resident: RelationshipType;
+    email?: string | null;
+    isSubordinate?: boolean;
   }) {
     router.push({
       pathname: '/duration',
@@ -136,6 +155,8 @@ const MyGuestMobile = () => {
         relationship: relationship_with_resident ?? 'other',
         gender: gender ?? 'prefer_not_to_say',
         saveGuest: 'false',
+        email: email ?? '',
+        isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
   }
@@ -195,7 +216,7 @@ const MyGuestMobile = () => {
         <View className="h-11 min-w-0 flex-1 flex-row items-center rounded-[16px] border-[0.5px] border-[#113E55] bg-[#EFF1F1] px-4">
           <GuestSearchIcon />
           <AppTextInput
-            placeholder="Search "
+            placeholder="Search Guest List"
             placeholderTextColor="#113E55"
             className="ml-1 flex-1"
             value={searchQuery}
@@ -286,6 +307,9 @@ const MyGuestMobile = () => {
         renderItem={({ item }) => (
           <SavedGuestCard
             guest={item}
+            onEditPress={() =>
+              router.push({ pathname: '/guests/edit/[id]', params: guestEditParams(item) })
+            }
             onDeletePress={() => {
               Alert.alert(
                 'Delete guest',
@@ -306,6 +330,8 @@ const MyGuestMobile = () => {
                 name: item.guest_name,
                 relationship_with_resident: item.relationship as RelationshipType,
                 gender: item.gender as GenderType,
+                email: item.email,
+                isSubordinate: item.is_subordinate,
               })
             }
           />

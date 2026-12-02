@@ -106,6 +106,10 @@ export const generateCode = async (
     visitor_fullname?: string;
     relationship_with_resident?: RelationshipType;
     gender?: GenderType;
+    is_subordinate?: boolean;
+    additional_note?: string | null;
+    guest_email?: string | null;
+    send_code_to_email?: boolean;
     /** A `null` start means "now" on the server. */
     validity_period?: { start: string | null; end: string } | null;
     validity_window?: { start: string; end: string } | null;
@@ -126,6 +130,14 @@ export const generateCode = async (
     if (type === 'visitor') {
       if (payload.validity_period) body.validity_period = payload.validity_period;
       if (payload.validity_window) body.validity_window = payload.validity_window;
+      if (typeof payload.is_subordinate === 'boolean') {
+        body.is_subordinate = payload.is_subordinate;
+      }
+      if (payload.additional_note?.trim()) body.additional_note = payload.additional_note.trim();
+      if (payload.guest_email?.trim()) body.guest_email = payload.guest_email.trim();
+      if (typeof payload.send_code_to_email === 'boolean') {
+        body.send_code_to_email = payload.send_code_to_email;
+      }
     }
 
     const axiosRes = await api.post(`/codeservice?receiver=${type}`, body);
@@ -134,5 +146,21 @@ export const generateCode = async (
     return data;
   } catch (error: unknown) {
     raiseApiError(error, 'An error occured', true);
+  }
+};
+
+/** Resend an existing visitor code by email. Server hard-caps at 3 sends per code. */
+export const sendCodeToEmail = async (
+  hashed: string,
+  email?: string | null
+): Promise<{ success?: boolean; message?: string }> => {
+  try {
+    const api = Api('code');
+    const body: Record<string, unknown> = {};
+    if (email?.trim()) body.email = email.trim();
+    const axiosRes = await api.post(`/codeservice/${hashed}/email`, body);
+    return axiosRes.data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not send code to email', true);
   }
 };

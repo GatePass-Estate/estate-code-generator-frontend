@@ -142,10 +142,12 @@ export default function SecurityVerificationMobile() {
         visitor_fullname: result.visitor_fullname,
         relationship_with_resident: result.relationship_with_resident,
         gender: result.gender,
+        guest_email: result.guest_email ?? '',
         resident_household: result.household_name || 'Household',
         resident_user_id: result.user_id ?? '',
         code: result.hashed_code,
         receiver: result.receiver,
+        is_subordinate: result.is_subordinate ? 'true' : 'false',
         ...(warningSeverity ? { warningSeverity } : {}),
       },
     });

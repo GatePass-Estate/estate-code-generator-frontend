@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { Guest } from '@/src/features/visitors/types/guests';
 import {
   GuestCodeIcon,
@@ -37,38 +38,52 @@ export function SavedGuestCard({
   guest,
   onDeletePress,
   onGenerateCode,
+  onEditPress,
 }: {
   guest: Guest;
   onDeletePress: () => void;
   onGenerateCode: () => void;
+  onEditPress?: () => void;
 }) {
   return (
     <View style={[styles.card, guestCardTone(guest.gender)]}>
       <View style={styles.guestInfo}>
         <GuestGenderMark gender={guest.gender} />
 
-        <View className="flex-col gap-1">
-          <Text className="font-inter-light text-[14px] text-[#0A1F29]">{guest.guest_name}</Text>
-          <Text className="font-inter-regular text-[11.2px] text-[#113E55]">
+        <View className="min-w-0 flex-1 flex-col gap-1">
+          <Text className="font-inter-light text-[14px] text-[#0A1F29]" numberOfLines={1}>
+            {guest.guest_name}
+          </Text>
+          <Text className="font-inter-regular text-[11.2px] text-[#113E55]" numberOfLines={1}>
             {formatRelationship(guest.relationship)}
           </Text>
         </View>
       </View>
 
       <View style={styles.actions}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={`Delete ${guest.guest_name}`}
-          onPress={onDeletePress}
-        >
-          <GuestDeleteIcon />
-        </TouchableOpacity>
+        {onEditPress ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Edit ${guest.guest_name}`}
+            onPress={onEditPress}
+            hitSlop={8}
+          >
+            <Feather name="edit-2" size={16} color="#9B9797" />
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={`Generate code for ${guest.guest_name}`}
           onPress={onGenerateCode}
         >
           <GuestCodeIcon />
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${guest.guest_name}`}
+          onPress={onDeletePress}
+        >
+          <GuestDeleteIcon />
         </TouchableOpacity>
       </View>
     </View>

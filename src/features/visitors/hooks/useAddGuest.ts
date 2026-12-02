@@ -4,13 +4,15 @@ import { useCreateGuest } from '@/src/features/visitors/hooks/guests';
 import { useGenerateCode } from '@/src/features/access-codes/hooks/codes';
 import { useUserStore } from '@/src/store/userStore';
 import { GenderType, RelationshipType } from '@/src/shared/types/general';
-import { timeCalc } from '@/src/shared/utils/helpers';
+import { getErrorMessage, timeCalc } from '@/src/shared/utils/helpers';
 import { logger } from '@/src/shared/utils/logger';
 import {
   GENDER_OPTIONS,
   RELATIONSHIP_OPTIONS,
+  SAVE_TARGET_OPTIONS,
   addGuestFormError,
   optionLabel,
+  type GuestSaveTarget,
 } from '@/src/features/visitors/utils/addGuestForm';
 
 type Platform = 'native' | 'web';
@@ -21,24 +23,32 @@ type Options = {
   onError: (message: string) => void;
   /** The code was created but saving the guest failed (web). */
   onWarning?: (message: string) => void;
+  /** Prefill save target when opened from Subordinates → Add. */
+  initialSaveTarget?: GuestSaveTarget;
 };
 
 /**
  * Add Guest form (web and mobile): field state, validation, saving the guest and continuing to a
  * code. Mobile continues to the duration screen; web generates the code here.
+ * Save target is a single selector (none | guest | subordinate) — no separate Save button on mobile.
  */
-export function useAddGuest({ platform, onError, onWarning }: Options) {
+export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 'none' }: Options) {
   const router = useRouter();
   const createGuestMutation = useCreateGuest();
   const generateCodeMutation = useGenerateCode();
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [notes, setNotes] = useState('');
   const [gender, setGender] = useState<GenderType>(platform === 'web' ? 'female' : null);
   const [relationship, setRelationship] = useState<RelationshipType>(
     platform === 'web' ? 'friend' : null
   );
   const [otherRelationship, setOtherRelationship] = useState('');
-  const [saveToList, setSaveToList] = useState(false);
+  const [saveTarget, setSaveTarget] = useState<GuestSaveTarget>(initialSaveTarget);
   const [saving, setSaving] = useState(false);
+
+  const isSubordinate = saveTarget === 'subordinate';
+  const saveToList = saveTarget === 'guest' || saveTarget === 'subordinate';
 
   const validate = (): boolean => {
     const message = addGuestFormError({ name, gender, relationship, otherRelationship }, platform);
@@ -46,61 +56,53 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
     return message == null;
   };
 
-  const reset = () => {
-    setName('');
-    setRelationship(null);
-    setGender(null);
-    setSaveToList(false);
-  };
-
   const createGuest = () =>
     createGuestMutation.mutateAsync({
       resident_id: useUserStore.getState().user_id,
-      // Mobile trims the name; web has always sent it as typed.
       guest_name: platform === 'native' ? name.trim() : name,
-      relationship,
-      gender,
+      relationship: relationship as Exclude<RelationshipType, null>,
+      gender: gender as Exclude<GenderType, null>,
+      email: email.trim() || null,
+      is_subordinate: isSubordinate,
     });
 
-  /** `canSave` runs after validation (mobile asks the plan gate there). */
-  async function saveGuest(canSave: () => boolean = () => true) {
+  /**
+   * Mobile Continue: persist to guest/subordinate list when selected, then open Set Duration.
+   * Code-only (none) skips create.
+   */
+  async function continueToDuration() {
+    if (saving) return;
     if (!validate()) return;
-    if (!canSave()) return;
 
     setSaving(true);
     try {
-      await createGuest();
-      if (platform === 'native') {
-        reset();
-        router.push({ pathname: '/user/guests', params: { refresh: 'true' } });
-      } else {
-        router.push('/user');
+      if (saveToList) {
+        await createGuest();
       }
-    } catch {
+      router.push({
+        pathname: '/duration',
+        params: {
+          visitorName: name.trim(),
+          relationship: relationship as string,
+          gender: gender as string,
+          // Already saved above when a list target was chosen.
+          saveGuest: 'false',
+          email: email.trim(),
+          notes: notes.trim(),
+          isSubordinate: isSubordinate ? 'true' : 'false',
+        },
+      });
+    } catch (error) {
+      logger.error('Could not save guest before duration', error);
       onError(
-        platform === 'native'
-          ? 'Failed to save guest. Please try again.'
-          : 'Failed to generate code. Please try again.'
+        getErrorMessage(error)?.trim() ||
+          (isSubordinate
+            ? 'Failed to save subordinate. Please try again.'
+            : 'Failed to save guest. Please try again.')
       );
     } finally {
       setSaving(false);
     }
-  }
-
-  /** Mobile: pick the code's duration next. */
-  function continueToDuration(saveGuest: boolean) {
-    if (saving) return;
-    if (!validate()) return;
-
-    router.push({
-      pathname: '/duration',
-      params: {
-        visitorName: name.trim(),
-        relationship: relationship as string,
-        gender: gender as string,
-        saveGuest: saveGuest ? 'true' : 'false',
-      },
-    });
   }
 
   /** Web: generate the code now, optionally save the guest, then open the invite. */
@@ -108,16 +110,19 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
     if (!validate()) return;
     setSaving(true);
     try {
+      const trimmedEmail = email.trim();
       const result = await generateCodeMutation.mutateAsync({
         user_id: useUserStore.getState().user_id,
         estate_id: useUserStore.getState().estate_id ?? '',
         visitor_fullname: name,
         relationship_with_resident: relationship,
         gender,
+        is_subordinate: isSubordinate,
+        additional_note: notes.trim() || null,
+        guest_email: trimmedEmail || null,
+        send_code_to_email: Boolean(trimmedEmail),
       });
 
-      // The code already exists at this point. A failed guest save must not fall into the
-      // "failed to generate" path, or the resident retries and creates a second live code.
       if (saveToList) {
         try {
           await createGuest();
@@ -129,7 +134,7 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
 
       const { formattedDate, timeframe } = timeCalc(result.valid_until);
 
-      router.push({
+      router.replace({
         pathname: `/invite`,
         params: {
           code: result.hashed_code,
@@ -137,6 +142,8 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
           address: `${useUserStore.getState().home_address}, ${useUserStore.getState().estate_name}.`,
           timeframe,
           date: formattedDate,
+          email: trimmedEmail,
+          returnTo: 'active',
         },
       });
     } catch {
@@ -149,6 +156,10 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
   return {
     name,
     setName,
+    email,
+    setEmail,
+    notes,
+    setNotes,
     gender,
     setGender,
     genderLabel: optionLabel(GENDER_OPTIONS, gender),
@@ -157,10 +168,12 @@ export function useAddGuest({ platform, onError, onWarning }: Options) {
     relationshipLabel: optionLabel(RELATIONSHIP_OPTIONS, relationship),
     otherRelationship,
     setOtherRelationship,
+    saveTarget,
+    setSaveTarget,
+    saveTargetLabel: optionLabel(SAVE_TARGET_OPTIONS, saveTarget),
     saveToList,
-    setSaveToList,
+    isSubordinate,
     saving,
-    saveGuest,
     continueToDuration,
     generateCode,
   };

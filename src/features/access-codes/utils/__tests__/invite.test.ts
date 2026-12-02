@@ -23,7 +23,7 @@ describe('invite helpers', () => {
         code: 'abc',
       })
     ).toBe(
-      "You're invited!\n\nName: Ada\nAddress: 1 Road\nDate: 01/01/2030\nTime: 1pm to 2pm\nCode: abc"
+      "You're invited!\n\nName: Ada\nDestination: 1 Road\nDate: 01/01/2030\nTime: 1pm to 2pm\nCode: abc"
     );
   });
 

@@ -28,14 +28,14 @@ export function inviteShareMessage({
   timeframe,
   code,
 }: InviteDetails): string {
-  return `You're invited!\n\nName: ${name}\nAddress: ${address}\nDate: ${date}\nTime: ${timeframe}\nCode: ${code}`;
+  return `You're invited!\n\nName: ${name}\nDestination: ${address}\nDate: ${date}\nTime: ${timeframe}\nCode: ${code}`;
 }
 
 /** Text for web sharing (Web Share API, social links and email); empty details are left out. */
 export function inviteShareText({ name, address, date, timeframe, code }: InviteDetails): string {
   const parts: string[] = [];
   if (name) parts.push(`Name: ${name}`);
-  if (address) parts.push(`Address: ${address}`);
+  if (address) parts.push(`Destination: ${address}`);
   if (date) parts.push(`Date: ${date}`);
   if (timeframe) parts.push(`Timeframe: ${timeframe}`);
   parts.push(`Access code: ${code}`);

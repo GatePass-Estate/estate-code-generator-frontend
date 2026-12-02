@@ -172,10 +172,13 @@ export default function ValidationResult() {
 
   const receiver = String(params.receiver || '');
   const isResidentCode = receiver === 'resident';
+  const isSubordinate = getParam(params.is_subordinate, '') === 'true';
   const guestName = getParam(params.visitor_fullname);
   const relationship = toTitleCase(getParam(params.relationship_with_resident));
   const guestGender = toTitleCase(getParam(params.gender));
+  const guestEmail = getParam(params.guest_email, '');
   const validatedCode = getParam(params.code, '');
+  const visitorSectionTitle = isSubordinate ? 'Subordinate Details' : 'Guest Details';
   const residentUserId = getParam(params.resident_user_id, '');
   // PERF-08: resident profile loads in parallel with the result screen (cache warm from scanner).
   const residentQuery = useQuery({
@@ -317,7 +320,7 @@ export default function ValidationResult() {
                         numberOfLines={1}
                         style={styles.guestDetailsTitle}
                       >
-                        Guest Details
+                        {visitorSectionTitle}
                       </Text>
                       <View style={styles.sectionLine} />
                     </View>
@@ -332,6 +335,11 @@ export default function ValidationResult() {
                     <View style={styles.guestDetailRelationshipRow}>
                       <DetailRow label="Relationship" labelWidth={83} value={relationship} />
                     </View>
+                    {guestEmail ? (
+                      <View style={styles.guestDetailRelationshipRow}>
+                        <DetailRow label="Email" labelWidth={40} value={guestEmail} />
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               </View>

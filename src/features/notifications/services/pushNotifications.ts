@@ -1,5 +1,6 @@
-import { Platform } from 'react-native';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+import { isRunningInExpoGo } from 'expo';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
@@ -43,21 +44,26 @@ const STORED_TOKEN_KEY = 'gatepass-push-token';
 /**
  * Expo Go cannot do remote notifications from SDK 53 onwards.
  *
- * Checked against the literal as well as the enum: if this comparison ever
- * silently evaluated false we would import `expo-notifications` in Expo Go and
- * crash the whole app at startup, so it is worth being blunt. `appOwnership`
- * is a deprecated fallback for older runtimes.
+ * Prefer Expo's own runtime check — `Constants.executionEnvironment ===
+ * 'storeClient'` also covers `expo-dev-client` builds, and `appOwnership` is
+ * deprecated / often unset, which previously left Expo Go unguarded and let
+ * Firebase throw a dismissible LogBox "uncaught" error on every remount.
  */
-// Widened to string so TypeScript does not narrow away the literal check.
-const executionEnvironment: string = Constants.executionEnvironment;
-const isExpoGo =
-  executionEnvironment === ExecutionEnvironment.StoreClient ||
-  executionEnvironment === 'storeClient' ||
-  Constants.appOwnership === 'expo';
+const isExpoGo = isRunningInExpoGo() || Constants.appOwnership === 'expo';
 
 /** True when this runtime can register for remote notifications at all. */
 export const pushSupported =
   Platform.OS !== 'web' && !isExpoGo && !(Platform.OS === 'ios' && !Device.isDevice);
+
+/** RN Firebase native module present in this binary (Expo Go never has it). */
+function hasFirebaseNativeModule(): boolean {
+  try {
+    if (TurboModuleRegistry.get('NativeRNFBTurboApp')) return true;
+  } catch {
+    // Some RN builds throw when the turbo module is missing.
+  }
+  return Boolean(NativeModules.RNFBAppModule || NativeModules.RNFBMessagingModule);
+}
 
 let cachedModule: NotificationsModule | null = null;
 let handlerConfigured = false;
@@ -92,14 +98,21 @@ function loadNotifications(): NotificationsModule | null {
 }
 
 let cachedMessaging: FirebaseMessagingModule | null = null;
+let messagingUnavailable = false;
 
 /**
  * Loads React Native Firebase messaging on first use, or null where it is
  * unavailable (Expo Go, web, or a binary built before the module was added).
  */
 function loadMessaging(): FirebaseMessagingModule | null {
-  if (!pushSupported) return null;
+  if (!pushSupported || messagingUnavailable) return null;
   if (cachedMessaging) return cachedMessaging;
+  // Probe first: requiring the JS package throws a fatal LogBox error when the
+  // native turbo module is missing, even if wrapped in try/catch.
+  if (!hasFirebaseNativeModule()) {
+    messagingUnavailable = true;
+    return null;
+  }
 
   try {
     // Runtime require for the same reason as expo-notifications: never run native
@@ -107,6 +120,7 @@ function loadMessaging(): FirebaseMessagingModule | null {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     cachedMessaging = require('@react-native-firebase/messaging') as FirebaseMessagingModule;
   } catch {
+    messagingUnavailable = true;
     return null;
   }
 

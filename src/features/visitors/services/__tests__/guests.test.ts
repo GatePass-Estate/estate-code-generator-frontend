@@ -1,4 +1,10 @@
-import { createGuest, deleteMyGuest, getMyGuests } from '@/src/features/visitors/services/guests';
+import {
+  createGuest,
+  deleteMyGuest,
+  getMyGuests,
+  saveGuestUpdate,
+} from '@/src/features/visitors/services/guests';
+import { clearGuestSubordinateFlags } from '@/src/features/visitors/utils/guestFlags';
 import Api from '@/src/shared/services/api/client';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -21,6 +27,7 @@ const api = Api as jest.MockedFunction<typeof Api>;
 describe('guest API', () => {
   beforeEach(() => {
     api.mockReset();
+    clearGuestSubordinateFlags();
   });
 
   it('loads the saved-guest page from the user service', async () => {
@@ -34,6 +41,16 @@ describe('guest API', () => {
     expect(get).toHaveBeenCalledWith('/users/guest?page=1&limit=6');
   });
 
+  it('lists subordinates with is_subordinate=true', async () => {
+    const get = jest.fn().mockResolvedValue({
+      data: { items: [], total: 0, page: 1, limit: 20 },
+    });
+    api.mockReturnValue({ get } as never);
+
+    await getMyGuests({ page: 1, limit: 20, is_subordinate: true });
+    expect(get).toHaveBeenCalledWith('/users/guest?page=1&limit=20&is_subordinate=true');
+  });
+
   it('deletes by guest id', async () => {
     const del = jest.fn().mockResolvedValue({ data: { is_deleted: true, deleted_at: 'now' } });
     api.mockReturnValue({ delete: del } as never);
@@ -43,8 +60,22 @@ describe('guest API', () => {
   });
 
   it('registers a guest on the existing endpoint', async () => {
+    const registered = {
+      id: 'guest-2',
+      resident_id: 'resident-1',
+      guest_name: 'Ada',
+      gender: 'female',
+      guest_phone_number: null,
+      relationship: 'family',
+      email: null,
+      is_subordinate: false,
+      created_at: 'now',
+      updated_at: 'now',
+      is_deleted: false,
+    };
     const post = jest.fn().mockResolvedValue({ data: { id: 'guest-2', created_at: 'now' } });
-    api.mockReturnValue({ post } as never);
+    const get = jest.fn().mockResolvedValue({ data: registered });
+    api.mockReturnValue({ post, get } as never);
 
     const payload = {
       resident_id: 'resident-1',
@@ -53,7 +84,98 @@ describe('guest API', () => {
       relationship: 'family' as const,
     };
 
-    await expect(createGuest(payload)).resolves.toEqual({ id: 'guest-2', created_at: 'now' });
-    expect(post).toHaveBeenCalledWith('/users/guest/register', payload);
+    await expect(createGuest(payload)).resolves.toMatchObject({
+      id: 'guest-2',
+      guest_name: 'Ada',
+      is_subordinate: false,
+    });
+    expect(post).toHaveBeenCalledWith('/users/guest/register', {
+      ...payload,
+      is_subordinate: false,
+    });
+  });
+
+  it('keeps subordinate true when detail omits the flag after register', async () => {
+    const registered = {
+      id: 'guest-3',
+      resident_id: 'resident-1',
+      guest_name: 'Ada',
+      gender: 'female',
+      guest_phone_number: null,
+      relationship: 'family',
+      email: null,
+      created_at: 'now',
+      updated_at: 'now',
+      is_deleted: false,
+    };
+    const post = jest.fn().mockResolvedValue({ data: { id: 'guest-3', created_at: 'now' } });
+    const get = jest.fn().mockResolvedValue({ data: registered });
+    api.mockReturnValue({ post, get } as never);
+
+    await expect(
+      createGuest({
+        resident_id: 'resident-1',
+        guest_name: 'Ada',
+        gender: 'female',
+        relationship: 'family',
+        is_subordinate: true,
+      })
+    ).resolves.toMatchObject({ id: 'guest-3', is_subordinate: true });
+    expect(post).toHaveBeenCalledWith(
+      '/users/guest/register',
+      expect.objectContaining({
+        is_subordinate: true,
+      })
+    );
+  });
+
+  it('recreates a guest when only subordinate status changes', async () => {
+    const existing = {
+      id: 'guest-1',
+      resident_id: 'resident-1',
+      guest_name: 'Ada',
+      gender: 'female',
+      guest_phone_number: null,
+      relationship: 'family',
+      email: 'ada@example.com',
+      is_subordinate: false,
+      created_at: 'now',
+      updated_at: 'now',
+      is_deleted: false,
+    };
+    const recreated = { ...existing, id: 'guest-2', is_subordinate: true };
+
+    const patch = jest.fn();
+    const get = jest
+      .fn()
+      .mockResolvedValueOnce({ data: existing })
+      .mockResolvedValueOnce({ data: recreated });
+    const post = jest.fn().mockResolvedValue({ data: { id: 'guest-2', created_at: 'now' } });
+    const del = jest.fn().mockResolvedValue({ data: { is_deleted: true, deleted_at: 'now' } });
+    api.mockReturnValue({ patch, get, post, delete: del } as never);
+
+    await expect(
+      saveGuestUpdate('guest-1', {
+        guest_name: 'Ada',
+        gender: 'female',
+        relationship: 'family',
+        email: 'ada@example.com',
+        is_subordinate: true,
+      })
+    ).resolves.toMatchObject({ id: 'guest-2', is_subordinate: true });
+
+    expect(patch).not.toHaveBeenCalled();
+    // Delete first so name uniqueness cannot block register.
+    expect(del.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[0]);
+    expect(del).toHaveBeenCalledWith('/users/guest/guest-1');
+    expect(post).toHaveBeenCalledWith(
+      '/users/guest/register',
+      expect.objectContaining({
+        is_subordinate: true,
+        guest_name: 'Ada',
+        email: 'ada@example.com',
+        resident_id: 'resident-1',
+      })
+    );
   });
 });
