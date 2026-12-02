@@ -180,9 +180,6 @@ export function useAdminDashboard() {
   const handleMoreCommunityHistory = () =>
     chooseFromMoreSheet(() => router.push('/admin/community-history'));
 
-  const handleMoreRegistrationRequests = () =>
-    chooseFromMoreSheet(() => router.push('/admin/registration-requests'));
-
   const handleMoreKycSettings = () => chooseFromMoreSheet(() => router.push('/admin/kyc-settings'));
 
   const handleSheetDismissed = () => {
@@ -233,7 +230,6 @@ export function useAdminDashboard() {
     setMoreSheetVisible,
     handleMoreIncidentReport,
     handleMoreCommunityHistory,
-    handleMoreRegistrationRequests,
     handleMoreKycSettings,
     handleSheetDismissed,
   };

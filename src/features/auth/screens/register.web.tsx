@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import Button from '@/src/shared/components/Button';
+import images from '@/src/shared/constants/images';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import SelfRegistrationFormScreen from '@/src/features/auth/screens/register.native';
 import { isMobileBrowser, registrationAppLink } from '@/src/features/auth/utils/openInApp';
@@ -33,6 +34,12 @@ export default function RegisterWebScreen() {
       edges={['top', 'left', 'right']}
     >
       <View className="flex-1 items-center justify-center px-6">
+        <Image
+          source={images.logo}
+          accessibilityLabel="GatePass"
+          resizeMode="contain"
+          style={{ width: 88, height: 88, marginBottom: 24 }}
+        />
         <Text className="text-center font-ubuntu-semibold text-[21.88px] text-[#113E55]">
           Open GatePass to register
         </Text>
