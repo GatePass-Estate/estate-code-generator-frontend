@@ -63,7 +63,6 @@ export default function AdminUsersMobilePage() {
     setMoreSheetVisible,
     handleMoreIncidentReport,
     handleMoreCommunityHistory,
-    handleMoreRegistrationRequests,
     handleMoreKycSettings,
     handleSheetDismissed,
   } = useAdminDashboard();
@@ -636,7 +635,6 @@ export default function AdminUsersMobilePage() {
         onClose={() => setMoreSheetVisible(false)}
         onIncidentReport={handleMoreIncidentReport}
         onCommunityHistory={handleMoreCommunityHistory}
-        onRegistrationRequests={handleMoreRegistrationRequests}
         onKycSettings={handleMoreKycSettings}
         showKycSettings={isPrimaryAdmin}
         onDismissed={handleSheetDismissed}

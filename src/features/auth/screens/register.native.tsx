@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import {
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import blurEllipse from '@/src/assets/images/blur-ellipse.png';
+import successRocket from '@/src/assets/images/success-rocket.png';
 import Back from '@/src/shared/components/navigation/Back';
 import Button, { BUTTON_MARGIN_BOTTOM } from '@/src/shared/components/Button';
 import ScreenLoading from '@/src/shared/components/feedback/ScreenLoading';
@@ -87,6 +97,28 @@ function Message({
         {title}
       </Text>
       <Text className="mt-2 text-center font-inter-light text-[14px] text-[#878686]">{body}</Text>
+    </View>
+  );
+}
+
+/** The confirmation, with the same rocket and glow the account activation screen celebrates with. */
+function RequestSent({ body }: { body: string }) {
+  return (
+    <View className="flex-1 items-center pt-10">
+      <View className="h-[220px] w-[220px] items-center justify-center">
+        <Image
+          source={blurEllipse}
+          resizeMode="contain"
+          style={{ position: 'absolute', width: 340, height: 320, top: -70, left: -90 }}
+        />
+        <Image source={successRocket} resizeMode="contain" style={{ width: 220, height: 220 }} />
+      </View>
+      <Text className="mt-6 text-center font-ubuntu-medium text-[28.43px] leading-[34px] text-[#113E55]">
+        Request sent!
+      </Text>
+      <Text className="mt-4 max-w-[320px] text-center font-inter-regular text-[16px] leading-[22px] text-[#172024]">
+        {body}
+      </Text>
     </View>
   );
 }
@@ -212,9 +244,7 @@ export default function SelfRegistrationFormScreen() {
   } else if (doneMessage) {
     body = (
       <>
-        <Message
-          icon="check-circle"
-          title="Request sent"
+        <RequestSent
           body={
             isWeb ? `${doneMessage} Once approved, open the GatePass app to sign in.` : doneMessage
           }
@@ -367,23 +397,30 @@ export default function SelfRegistrationFormScreen() {
           <Back type="short-arrow" showText={false} showBorder onPress={onBack} />
         )}
 
-        <Text
-          numberOfLines={1}
-          className={cn('ml-[2px] font-ubuntu-medium text-[#113E55]', PAGE_BACK_TO_TITLE_GAP_CLASS)}
-          style={{ fontSize: 27.34, lineHeight: 33 }}
-        >
-          Register
-        </Text>
-        {info?.estateName && !doneMessage ? (
-          <Text
-            numberOfLines={1}
-            className="ml-[2px] mt-[8px] font-inter-light text-[14px] leading-[17px] text-[#878686]"
-          >
-            {step === 1
-              ? `Join ${info.estateName}. Enter your personal details`
-              : `Your home in ${info.estateName}`}
-          </Text>
-        ) : null}
+        {doneMessage ? null : (
+          <>
+            <Text
+              numberOfLines={1}
+              className={cn(
+                'ml-[2px] font-ubuntu-medium text-[#113E55]',
+                PAGE_BACK_TO_TITLE_GAP_CLASS
+              )}
+              style={{ fontSize: 27.34, lineHeight: 33 }}
+            >
+              Register
+            </Text>
+            {info?.estateName ? (
+              <Text
+                numberOfLines={1}
+                className="ml-[2px] mt-[8px] font-inter-light text-[14px] leading-[17px] text-[#878686]"
+              >
+                {step === 1
+                  ? `Join ${info.estateName}. Enter your personal details`
+                  : `Your home in ${info.estateName}`}
+              </Text>
+            ) : null}
+          </>
+        )}
 
         <Toast
           message={toast ?? ''}

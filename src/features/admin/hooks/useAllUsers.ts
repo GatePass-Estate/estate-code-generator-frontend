@@ -27,6 +27,8 @@ export function useAllUsers() {
   );
   /** Multi-select: true = validated, false = non-validated. Both or neither = everyone. */
   const [validationStatuses, setValidationStatuses] = useState<boolean[]>([]);
+  /** Self-Registrants: swaps the list for pending registration requests. Exclusive with the chips. */
+  const [selfRegistrants, setSelfRegistrants] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -48,7 +50,8 @@ export function useAllUsers() {
     : '';
   // Both validation chips on = no status filter (same as none) — don't mark the icon active.
   const validationFilterActive = validationStatuses.length === 1;
-  const hasActiveAdvancedFilter = validationFilterActive || selectedFilters.length > 0;
+  const hasActiveAdvancedFilter =
+    validationFilterActive || selectedFilters.length > 0 || selfRegistrants;
   const { isFetched, isStale, refetch } = usersQuery;
 
   useFocusEffect(
@@ -90,11 +93,21 @@ export function useAllUsers() {
     setSearchQuery,
     deferredSearch,
     selectedFilters,
-    onRoleChange: (value: EstateUserRoleFilter | null) =>
-      setSelectedFilters((current) => toggleRoleFilter(current, value)),
+    // Role chips combine with Self-Registrants: picking Residents while it is on shows resident requests.
+    onRoleChange: (value: EstateUserRoleFilter | null) => {
+      setSelectedFilters((current) => toggleRoleFilter(current, value));
+    },
     validationStatuses,
-    onValidationChange: (value: boolean) =>
-      setValidationStatuses((current) => toggleValidationStatus(current, value)),
+    onValidationChange: (value: boolean) => {
+      setSelfRegistrants(false);
+      setValidationStatuses((current) => toggleValidationStatus(current, value));
+    },
+    selfRegistrants,
+    // Requests are never validated, so the Validated chips still switch this off.
+    onSelfRegistrantsChange: () => {
+      setSelfRegistrants((current) => !current);
+      setValidationStatuses([]);
+    },
     hasActiveAdvancedFilter,
     filterVisible,
     setFilterVisible,

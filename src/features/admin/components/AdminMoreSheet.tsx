@@ -4,7 +4,6 @@ import SheetOptionRow from '@/src/features/admin/components/SheetOptionRow';
 import {
   CommunityHistoryIcon,
   KycSettingsIcon,
-  RegistrationRequestsIcon,
 } from '@/src/features/admin/components/adminToolsIcons';
 import shieldIcon from '@/src/assets/icons/admin-incident-shield.png';
 
@@ -13,7 +12,6 @@ type AdminMoreSheetProps = {
   onClose: () => void;
   onIncidentReport: () => void;
   onCommunityHistory: () => void;
-  onRegistrationRequests: () => void;
   onKycSettings: () => void;
   /** KYC Settings changes the estate for everyone, so only the primary admin sees it. */
   showKycSettings: boolean;
@@ -27,7 +25,6 @@ export default function AdminMoreSheet({
   onClose,
   onIncidentReport,
   onCommunityHistory,
-  onRegistrationRequests,
   onKycSettings,
   showKycSettings,
   onDismissed,
@@ -53,11 +50,6 @@ export default function AdminMoreSheet({
           label="Community History"
           onPress={onCommunityHistory}
           icon={<CommunityHistoryIcon />}
-        />
-        <SheetOptionRow
-          label="Registration Requests"
-          onPress={onRegistrationRequests}
-          icon={<RegistrationRequestsIcon />}
         />
         {showKycSettings ? (
           <SheetOptionRow label="KYC Settings" onPress={onKycSettings} icon={<KycSettingsIcon />} />
