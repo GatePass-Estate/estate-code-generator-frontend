@@ -15,6 +15,9 @@ function buildQuery(params?: AccessLogHistoryParams) {
   if (params?.limit) search.set('limit', String(params.limit));
   if (params?.from_date) search.set('from_date', params.from_date);
   if (params?.to_date) search.set('to_date', params.to_date);
+  if (params?.is_subordinate !== undefined) {
+    search.set('is_subordinate', String(params.is_subordinate));
+  }
 
   const query = search.toString();
   return query ? `?${query}` : '';

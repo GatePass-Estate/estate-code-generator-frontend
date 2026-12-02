@@ -11,15 +11,14 @@ import {
   Platform,
   ScrollView,
   Text,
-  TextInput,
   Pressable,
   View,
   Modal,
-  type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GenderType } from '@/src/shared/types/general';
 import { Toast, ToastType } from '@/src/shared/components/feedback/Toast';
+import RegisterTextField from '@/src/shared/components/form/RegisterTextField';
 import OptionSheet, { type OptionSheetItem } from '@/src/features/admin/components/OptionSheet';
 import SelectorField from '@/src/features/admin/components/SelectorField';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
@@ -44,50 +43,6 @@ const ROLE_SHEET_ITEMS: OptionSheetItem[] = REGISTRATION_ROLE_OPTIONS.map((optio
   label: option.label,
   value: option.value,
 }));
-
-/** Figma 5056:3714 — empty #EFF1F1, filled #F6F7F7+#CEE5ED, error 5056:3716. */
-function RegisterTextField({
-  label,
-  error,
-  style,
-  value,
-  ...props
-}: TextInputProps & { label: string; error?: string }) {
-  const filled = String(value ?? '').length > 0;
-
-  return (
-    <View className="mb-4">
-      <Text
-        style={[
-          sharedStyles.registrationLabel,
-          error
-            ? sharedStyles.registrationLabelError
-            : filled
-              ? sharedStyles.registrationLabelFilled
-              : null,
-        ]}
-      >
-        {label}
-      </Text>
-      <TextInput
-        value={value}
-        placeholderTextColor={error ? '#C40707' : '#878686'}
-        style={[
-          sharedStyles.registrationInput,
-          filled && !error ? sharedStyles.registrationInputFilled : null,
-          error ? sharedStyles.registrationInputError : null,
-          style,
-        ]}
-        {...props}
-      />
-      {!!error && (
-        <Text className="mt-1.5 font-inter-regular text-[11px]" style={{ color: '#E30404' }}>
-          {error}
-        </Text>
-      )}
-    </View>
-  );
-}
 
 const RegisterUser = () => {
   const router = useRouter();

@@ -1,3 +1,4 @@
+import { hasSkippedKyc, markKycSkipped } from '@/src/features/profile/utils/kycSkip';
 import { errorMessage as thrownMessage } from '@/src/shared/services/api/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useNavigation } from 'expo-router';
@@ -50,7 +51,11 @@ export function useProfileScreen({ notify }: { notify: Notify }) {
   // Until the ID is approved only the photo and ID uploads work here; anything else shows the
   // Complete KYC modal.
   const { requireVerified } = useVerificationGate();
-  const { approval: idApproval, blocked: verificationBlocked } = useAccountVerification();
+  const {
+    approval: idApproval,
+    blocked: verificationBlocked,
+    kycRequired,
+  } = useAccountVerification();
   const navigation = useNavigation();
   const user_id = useUserStore((s) => s.user_id);
   const role = useUserStore((s) => s.role);
@@ -99,6 +104,7 @@ export function useProfileScreen({ notify }: { notify: Notify }) {
   const [showPendingRequestSheet, setShowPendingRequestSheet] = useState(false);
   const [showCopiedToast, setShowCopiedToast] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [kycSkipped, setKycSkipped] = useState(false);
   const [uploadingIdentification, setUploadingIdentification] = useState(false);
   const copiedToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { pendingDetails, pendingFields, refreshPendingFields } = useProfilePendingFields(user_id);
@@ -107,6 +113,11 @@ export function useProfileScreen({ notify }: { notify: Notify }) {
     if (!user_id) return;
     syncDocuments(user_id);
   }, [user_id, syncDocuments]);
+
+  useEffect(() => {
+    if (!user_id) return;
+    void hasSkippedKyc(user_id).then(setKycSkipped);
+  }, [user_id]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -399,7 +410,15 @@ export function useProfileScreen({ notify }: { notify: Notify }) {
     uploading: uploadingPhoto || uploadingIdentification,
     verificationBlocked,
     idPending: idApproval === 'pending' || !!identificationPendingRequest,
+    kycRequired,
+    skipped: kycSkipped,
   });
+
+  // With KYC off the photo and ID steps are optional: Skip opens the normal profile.
+  const skipKyc = () => {
+    setKycSkipped(true);
+    if (user_id) void markKycSkipped(user_id);
+  };
 
   const handleOnboardingUpload = () => {
     if (onboardingStep === 'id') {
@@ -444,6 +463,8 @@ export function useProfileScreen({ notify }: { notify: Notify }) {
     onboardingStep,
     isProfileLocked,
     isAwaitingApproval,
+    kycRequired,
+    skipKyc,
     handleAvatarPress,
     handlePhotoSelected,
     handleIdentificationPress,

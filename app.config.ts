@@ -8,7 +8,7 @@ const base = {
   scheme: 'gatepass',
   orientation: 'portrait',
   icon: './src/assets/gatepass_ng_Gp.png',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'light',
   splash: {
     image: './src/assets/images/gatepass-mark-white.png',
     resizeMode: 'contain',
@@ -46,6 +46,18 @@ const base = {
             scheme: 'https',
             host: 'app.gatepassng.com',
             pathPrefix: '/auth/reset-password',
+          },
+        ],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [
+          {
+            scheme: 'https',
+            host: 'app.gatepassng.com',
+            pathPrefix: '/register',
           },
         ],
         category: ['BROWSABLE', 'DEFAULT'],

@@ -1,0 +1,53 @@
+import { raiseApiError } from '@/src/shared/services/api/errors';
+import Api from '@/src/shared/services/api/client';
+import { searchPublicEstates } from '@/src/features/admin/services/estate';
+import type {
+  RegistrationLinkInfo,
+  RegistrationLinkInfoResponse,
+  SelfRegistrationPayload,
+  SelfRegistrationResponse,
+} from '@/src/features/auth/types/selfRegistration';
+import { toRegistrationLinkInfo } from '@/src/features/auth/utils/selfRegistration';
+
+/** City from the public estate search, for links whose validate response has no location yet. */
+async function lookupEstateCity(estateName: string): Promise<string> {
+  try {
+    const { items } = await searchPublicEstates(estateName);
+    const wanted = estateName.trim().toLowerCase();
+    const match = items.find((item) => item.name?.trim().toLowerCase() === wanted);
+    return match?.city?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** GET /registration/validate — public. Throws with the server's message for a bad or expired link. */
+export async function validateRegistrationLink(token: string): Promise<RegistrationLinkInfo> {
+  let response: RegistrationLinkInfoResponse;
+  try {
+    const { data } = await Api().get<RegistrationLinkInfoResponse>('/registration/validate', {
+      params: { token },
+    });
+    response = data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'This registration link is invalid or has expired');
+  }
+
+  const info = toRegistrationLinkInfo(response);
+  if (!info.city && info.estateName) {
+    return { ...info, city: await lookupEstateCity(info.estateName) };
+  }
+  return info;
+}
+
+/** POST /registration/apply — public. Creates a pending request an admin must approve. */
+export async function applyForRegistration(
+  payload: SelfRegistrationPayload
+): Promise<SelfRegistrationResponse> {
+  try {
+    const { data } = await Api().post<SelfRegistrationResponse>('/registration/apply', payload);
+    return data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not submit your registration');
+  }
+}

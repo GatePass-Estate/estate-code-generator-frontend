@@ -18,7 +18,9 @@ import AppErrorBoundary from '@/src/shared/components/feedback/AppErrorBoundary'
 import { installGlobalErrorHandlers } from '@/src/shared/utils/globalErrorHandlers';
 import { logger } from '@/src/shared/utils/logger';
 import { installReactQueryNativeManagers } from '@/src/shared/services/api/reactQueryNative';
+import { forceLightAppearance } from '@/src/shared/utils/forceLightAppearance';
 
+forceLightAppearance();
 patchAndroidDoubleNavigation();
 installGlobalErrorHandlers();
 installReactQueryNativeManagers();
@@ -57,6 +59,7 @@ function RootLayoutContent() {
         {/* Signed-in More → Terms / Privacy pushes into auth; slide like Broadcast. */}
         <Stack.Screen name="auth" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="activate" />
+        <Stack.Screen name="register" />
         <Stack.Screen name="(protected)" />
       </Stack>
       <AndroidNavBarGlobal />
