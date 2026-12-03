@@ -144,7 +144,10 @@ export default function TwoFactorChallengeScreen() {
         type="short-arrow"
         showText={false}
         showBorder
-        onPress={() => router.replace('/auth/login')}
+        onPress={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/auth/login');
+        }}
       />
 
       <Text className="mt-3 font-ubuntu-medium text-primary" style={{ fontSize: 27 }}>

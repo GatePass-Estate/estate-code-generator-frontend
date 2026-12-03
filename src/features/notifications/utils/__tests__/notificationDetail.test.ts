@@ -52,6 +52,23 @@ describe('metadataRows for an anomaly notification', () => {
   });
 });
 
+describe('metadataRows for a registration notification', () => {
+  it('shows applicant details and humanizes the requested role', () => {
+    expect(
+      metadataRows({
+        applicant_name: 'Ada Lovelace',
+        applicant_email: 'ada@example.com',
+        requested_role: 'resident',
+        pending_registration_id: PREDICTION_ID,
+      })
+    ).toEqual([
+      { label: 'Applicant', value: 'Ada Lovelace' },
+      { label: 'Email', value: 'ada@example.com' },
+      { label: 'Requested role', value: 'Resident' },
+    ]);
+  });
+});
+
 describe('isPlanChangeNotification', () => {
   it('matches the subscription and AI-grant lifecycle types', () => {
     for (const type of [

@@ -78,6 +78,17 @@ export function activityTarget(
     };
   }
 
+  if (type === 'REGISTRATION_PENDING') {
+    if (!hasRole(ADMIN_ROLES, role)) return null;
+    const requestId = metadataId(metadata, 'pending_registration_id');
+    return {
+      href: requestId
+        ? { pathname: '/admin/registration-request', params: { id: requestId } }
+        : '/admin/registration-requests',
+      label: 'View request',
+    };
+  }
+
   if (type === 'GUEST_CODE_USED') {
     if (!hasRole(USER_HOME_ROLES, role)) return null;
     // `code_id` is the guest code's hashed code, which is what the history detail is keyed by.
@@ -86,7 +97,7 @@ export function activityTarget(
     return {
       href: codeId
         ? {
-            pathname: '/user/history/[codeId]',
+            pathname: '/code-history/[codeId]',
             params: name ? { codeId, name } : { codeId },
           }
         : '/user/history',

@@ -15,6 +15,9 @@ const DISPLAY_KEYS: { key: string; label: string }[] = [
   { key: 'device_name', label: 'Device' },
   { key: 'ip_address', label: 'IP address' },
   { key: 'requester_name', label: 'Requested by' },
+  { key: 'applicant_name', label: 'Applicant' },
+  { key: 'applicant_email', label: 'Email' },
+  { key: 'requested_role', label: 'Requested role' },
   { key: 'request_type', label: 'Request type' },
   { key: 'estate_name', label: 'Estate' },
   { key: 'code', label: 'Access code' },
@@ -54,7 +57,7 @@ export function metadataRows(metadata?: Record<string, unknown> | null): DetailR
 
     if (key === 'device_name') {
       rows.push({ label, value: friendlyDeviceName(value) });
-    } else if (key === 'request_type' || key === 'status') {
+    } else if (key === 'request_type' || key === 'requested_role' || key === 'status') {
       rows.push({ label, value: humanize(value) });
     } else {
       rows.push({ label, value });

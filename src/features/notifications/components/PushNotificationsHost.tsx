@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   addPushListeners,
   addPushTokenRefreshListener,
@@ -14,6 +15,7 @@ import { markBroadcastOpened } from '@/src/features/notifications/utils/readBroa
 import { useAuthStore } from '@/src/features/auth/store/authStore';
 import { useNotificationStore } from '@/src/features/notifications/store/notificationStore';
 import { useUserStore } from '@/src/store/userStore';
+import { queryKeys } from '@/src/shared/services/api/queryKeys';
 
 /**
  * Registers this device for push once signed in, and reacts to notifications.
@@ -32,6 +34,7 @@ export default function PushNotificationsHost() {
   const userId = useUserStore((state) => state.user_id);
   const sessionId = useAuthStore((state) => state.session_id);
   const refreshCounts = useNotificationStore((state) => state.refreshCounts);
+  const queryClient = useQueryClient();
 
   // Register once per signed-in user rather than on every session-id change.
   const registeredFor = useRef<string | null>(null);
@@ -65,6 +68,11 @@ export default function PushNotificationsHost() {
       onReceived: ({ type }) => {
         void refreshCounts();
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
+        if (type === 'REGISTRATION_PENDING') {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.registrationRequests.all,
+          });
+        }
       },
       // Activities with a screen of their own (anomaly, incident report, edit
       // request, security settings, ...) open it directly; broadcasts open their
@@ -73,6 +81,11 @@ export default function PushNotificationsHost() {
       onResponse: (payload) => {
         const { broadcast_id, notification_id, type } = payload;
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
+        if (type === 'REGISTRATION_PENDING') {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.registrationRequests.all,
+          });
+        }
         // Read the store directly so a role change doesn't re-subscribe the
         // listener. Before the profile loads (cold start) role-gated types get
         // null here and fall through to the Info Board, whose modal links on.
@@ -104,7 +117,7 @@ export default function PushNotificationsHost() {
         router.push({ pathname: '/info-board', params });
       },
     });
-  }, [router, refreshCounts]);
+  }, [queryClient, router, refreshCounts]);
 
   return null;
 }

@@ -88,13 +88,48 @@ describe('activityTarget', () => {
     });
   });
 
+  describe('REGISTRATION_PENDING', () => {
+    it('opens the registration request for admin roles', () => {
+      for (const role of ADMINS) {
+        expect(
+          activityTarget('REGISTRATION_PENDING', { pending_registration_id: ID }, role)
+        ).toEqual({
+          href: { pathname: '/admin/registration-request', params: { id: ID } },
+          label: 'View request',
+        });
+      }
+    });
+
+    it('falls back to the requests list without an id', () => {
+      for (const value of MISSING) {
+        expect(
+          activityTarget('REGISTRATION_PENDING', { pending_registration_id: value }, 'admin')
+        ).toEqual({
+          href: '/admin/registration-requests',
+          label: 'View request',
+        });
+      }
+    });
+
+    it('has no target for non-admin roles', () => {
+      for (const role of NON_ADMINS) {
+        expect(
+          activityTarget('REGISTRATION_PENDING', { pending_registration_id: ID }, role)
+        ).toBeNull();
+      }
+      expect(
+        activityTarget('REGISTRATION_PENDING', { pending_registration_id: ID }, undefined)
+      ).toBeNull();
+    });
+  });
+
   describe('GUEST_CODE_USED', () => {
     it("opens that guest code's history for residents and admins", () => {
       for (const role of ['resident', ...ADMINS] as UserRolesType[]) {
         expect(
           activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'Ada' }, role)
         ).toEqual({
-          href: { pathname: '/user/history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
+          href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
           label: 'View guest history',
         });
       }
@@ -104,7 +139,7 @@ describe('activityTarget', () => {
       expect(
         activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'None' }, 'resident')
       ).toEqual({
-        href: { pathname: '/user/history/[codeId]', params: { codeId: 'abc123' } },
+        href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123' } },
         label: 'View guest history',
       });
     });
@@ -210,7 +245,6 @@ describe('activityTarget', () => {
       'EMAIL_VERIFICATION',
       'FORGOT_PASSWORD',
       'HOUSEHOLD_NEEDS_HEAD',
-      'REGISTRATION_PENDING',
       'SOMETHING_NEW',
       '',
     ]) {
