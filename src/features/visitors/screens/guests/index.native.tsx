@@ -18,7 +18,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import images from '@/src/shared/constants/images';
 import { SavedGuestCard } from '@/src/features/visitors/components/SavedGuestCard';
-import { filterGuests } from '@/src/features/visitors/utils/filterGuests';
+import {
+  filterGuests,
+  filterGuestsBySubordinateFlag,
+} from '@/src/features/visitors/utils/filterGuests';
 import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import { GenderType, RelationshipType } from '@/src/shared/types/general';
 import { sharedStyles } from '@/src/shared/theme/styles';
@@ -33,7 +36,6 @@ import {
 } from '@/src/shared/components/lists/ListStates';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
-import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
 
 const GUEST_PAGE_SIZE = 20;
 
@@ -49,7 +51,7 @@ const MyGuestMobile = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [accessReady, setAccessReady] = useState(false);
   const { requestAccessWhenReady } = useFeatureGate('guest_management', { notice: 'floating' });
-  // Server filter on is_subordinate=false — persisted flag is the sole differentiator.
+  // is_subordinate=false only — enforced in the request and again when rendering.
   const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, {
     enabled: accessReady,
     filters: { is_subordinate: false },
@@ -58,10 +60,7 @@ const MyGuestMobile = () => {
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
   const guests = useMemo(
-    () =>
-      (data?.pages.flatMap((page) => page.items) ?? []).filter(
-        (guest) => !isSubordinateGuest(guest)
-      ),
+    () => filterGuestsBySubordinateFlag(data?.pages.flatMap((page) => page.items) ?? [], false),
     [data]
   );
   const loading = !accessReady || (isFetching && !isFetchingNextPage);

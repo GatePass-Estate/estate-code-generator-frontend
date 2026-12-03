@@ -1,5 +1,6 @@
 import {
   filterGuests,
+  filterGuestsBySubordinateFlag,
   nextGuestPage,
   removeGuestFromList,
   removeGuestFromPages,
@@ -14,6 +15,7 @@ const guests: Guest[] = [
     gender: 'female',
     guest_phone_number: null,
     relationship: 'family',
+    is_subordinate: false,
     created_at: '',
     updated_at: '',
     is_deleted: false,
@@ -25,11 +27,19 @@ const guests: Guest[] = [
     gender: 'male',
     guest_phone_number: null,
     relationship: 'friend',
+    is_subordinate: true,
     created_at: '',
     updated_at: '',
     is_deleted: false,
   },
 ];
+
+describe('filterGuestsBySubordinateFlag', () => {
+  it('keeps guests and subordinates on separate lists', () => {
+    expect(filterGuestsBySubordinateFlag(guests, false).map((guest) => guest.id)).toEqual(['1']);
+    expect(filterGuestsBySubordinateFlag(guests, true).map((guest) => guest.id)).toEqual(['2']);
+  });
+});
 
 describe('filterGuests', () => {
   it('matches a lowercased name', () => {

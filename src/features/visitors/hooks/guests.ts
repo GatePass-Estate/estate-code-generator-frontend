@@ -175,13 +175,12 @@ function seedGuestLists(guest: Guest) {
 export function useCreateGuest() {
   return useMutation({
     mutationFn: createGuest,
-    onSuccess: (guest) => {
-      // Seed immediately so Guests/Subordinates keep the person after Continue.
-      // Re-seed after refetch: API list lag must not wipe a just-saved guest.
+    onSuccess: async (guest) => {
+      // Seed first so the matching list (guest vs subordinate) shows immediately.
       seedGuestLists(guest);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.guests.all }).then(() => {
-        seedGuestLists(guest);
-      });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.guests.all });
+      // Re-seed after refetch so a lagging API response cannot drop a just-saved person.
+      seedGuestLists(guest);
     },
   });
 }
@@ -190,7 +189,7 @@ export function useUpdateGuest() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateGuestPayload }) =>
       saveGuestUpdate(id, payload),
-    onSuccess: (latest, { id }) => {
+    onSuccess: async (latest, { id }) => {
       const previousId = id;
       const nextId = latest.id;
 
@@ -204,9 +203,8 @@ export function useUpdateGuest() {
       }
 
       seedGuestLists(latest);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.guests.all }).then(() => {
-        seedGuestLists(latest);
-      });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.guests.all });
+      seedGuestLists(latest);
     },
   });
 }

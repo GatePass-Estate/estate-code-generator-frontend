@@ -9,9 +9,11 @@ import {
   UpdateGuestPayload,
 } from '@/src/features/visitors/types/guests';
 import {
+  coerceSubordinateFlag,
   forgetGuestSubordinateFlag,
   mergeGuestSnapshots,
   normalizeGuest,
+  readSubordinateFlag,
   rememberGuestSnapshot,
   rememberGuestSubordinateFlag,
 } from '@/src/features/visitors/utils/guestFlags';
@@ -95,12 +97,19 @@ export const getMyGuests = async (
     const api = Api();
     const axiosRes = await api.get(`/users/guest${buildGuestQuery(params)}`);
     const data = axiosRes.data as GuestApiResponse;
-    const items = Array.isArray(data?.items) ? data.items.map((item) => normalizeGuest(item)) : [];
+    let items = Array.isArray(data?.items) ? data.items.map((item) => normalizeGuest(item)) : [];
+
+    // Enforce the flag locally even if the API ignores `is_subordinate` query params.
+    if (typeof params.is_subordinate === 'boolean') {
+      items = items.filter(
+        (guest) => coerceSubordinateFlag(guest.is_subordinate) === params.is_subordinate
+      );
+    }
+
     return {
       ...data,
-      // First page only: merge session snapshots so a just-saved subordinate is visible
-      // even when list/GET lag or omit is_subordinate.
-      items: (params.page ?? 1) <= 1 ? mergeGuestSnapshots(items) : items,
+      // First page: inject only matching just-saved rows; never override API flags.
+      items: (params.page ?? 1) <= 1 ? mergeGuestSnapshots(items, params.is_subordinate) : items,
     };
   } catch (error) {
     throw toApiError(error);
@@ -180,22 +189,27 @@ export const createGuest = async (payload: {
     );
 
     let fetched: Guest | null = null;
+    let fetchedRaw: unknown = null;
     try {
-      fetched = await getSingleGuest(id);
+      const detail = await api.get(`/users/guest/${id}`);
+      fetchedRaw = detail.data;
+      fetched = normalizeGuest(detail.data);
     } catch {
       // Register succeeded; list/detail can lag. Seed from the request payload.
     }
 
-    // PATCH cannot update is_subordinate ("No fields to update"). If register dropped
-    // the flag, recreate quietly — never surface that intermediate failure to the UI.
-    if (fetched && Boolean(fetched.is_subordinate) !== wantsSubordinate) {
+    // Only recreate when the API explicitly returned the opposite flag.
+    // Omitting the field is treated as unknown (do not delete/recreate).
+    const apiFlag = readSubordinateFlag(fetchedRaw);
+    if (fetched && apiFlag !== null && apiFlag !== wantsSubordinate) {
       try {
         await deleteMyGuest(id);
         const retryRes = await api.post(`/users/guest/register`, body);
         const retryId = createdGuestId(retryRes.data);
         if (retryId) {
           try {
-            fetched = await getSingleGuest(retryId);
+            const detail = await api.get(`/users/guest/${retryId}`);
+            fetched = normalizeGuest(detail.data);
           } catch {
             fetched = null;
           }

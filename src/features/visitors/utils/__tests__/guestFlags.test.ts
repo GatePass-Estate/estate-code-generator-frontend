@@ -91,4 +91,16 @@ describe('guestFlags subordinate flag (API is source of truth)', () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].is_subordinate).toBe(false);
   });
+
+  it('only injects snapshots that match the list filter', () => {
+    rememberGuestSnapshot(baseGuest({ id: 'sub', is_subordinate: true, guest_name: 'Sam' }));
+    rememberGuestSnapshot(baseGuest({ id: 'guest', is_subordinate: false, guest_name: 'Gwen' }));
+
+    expect(mergeGuestSnapshots([], true)).toEqual([
+      expect.objectContaining({ id: 'sub', is_subordinate: true }),
+    ]);
+    expect(mergeGuestSnapshots([], false)).toEqual([
+      expect.objectContaining({ id: 'guest', is_subordinate: false }),
+    ]);
+  });
 });

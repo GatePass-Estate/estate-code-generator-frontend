@@ -23,8 +23,7 @@ describe('invite helpers', () => {
         code: 'abc',
       })
     ).toBe(
-      `*You're invited!* 🔑\n\n` +
-        `Hello *Ada*, you have been invited to:\n\n` +
+      `Hello *Ada*,\n\n` +
         `📍 *Address:* 1 Road\n` +
         `📅 *Date:* 01/01/2030\n` +
         `🕐 *Time:* 1pm to 2pm\n\n` +

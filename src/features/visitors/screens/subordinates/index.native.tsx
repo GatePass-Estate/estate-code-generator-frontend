@@ -7,10 +7,12 @@ import AppTextInput from '@/src/shared/components/form/AppTextInput';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SavedGuestCard } from '@/src/features/visitors/components/SavedGuestCard';
-import { filterGuests } from '@/src/features/visitors/utils/filterGuests';
+import {
+  filterGuests,
+  filterGuestsBySubordinateFlag,
+} from '@/src/features/visitors/utils/filterGuests';
 import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
-import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { GuestSearchIcon } from '@/src/features/visitors/components/guestIcons';
 import { getErrorMessage } from '@/src/shared/utils/helpers';
@@ -25,7 +27,7 @@ const PAGE_SIZE = 20;
 export default function SubordinatesListScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  // Server filter on is_subordinate — flag is the sole guest vs subordinate differentiator.
+  // is_subordinate=true only — enforced in the request and again when rendering.
   const guestsQuery = useMyGuestsInfinite(PAGE_SIZE, {
     filters: { is_subordinate: true },
   });
@@ -33,10 +35,7 @@ export default function SubordinatesListScreen() {
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
   const guests = useMemo(
-    () =>
-      (data?.pages.flatMap((page) => page.items) ?? []).filter((guest) =>
-        isSubordinateGuest(guest)
-      ),
+    () => filterGuestsBySubordinateFlag(data?.pages.flatMap((page) => page.items) ?? [], true),
     [data]
   );
   const loading = isFetching && !isFetchingNextPage;

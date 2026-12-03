@@ -51,6 +51,50 @@ describe('guest API', () => {
     expect(get).toHaveBeenCalledWith('/users/guest?page=1&limit=20&is_subordinate=true');
   });
 
+  it('client-filters list items by is_subordinate even if the API ignores the query', async () => {
+    const get = jest.fn().mockResolvedValue({
+      data: {
+        items: [
+          {
+            id: 'g1',
+            resident_id: 'r1',
+            guest_name: 'Guest',
+            gender: 'female',
+            relationship: 'friend',
+            is_subordinate: false,
+            created_at: 'now',
+            updated_at: 'now',
+            is_deleted: false,
+          },
+          {
+            id: 's1',
+            resident_id: 'r1',
+            guest_name: 'Sub',
+            gender: 'male',
+            relationship: 'family',
+            is_subordinate: true,
+            created_at: 'now',
+            updated_at: 'now',
+            is_deleted: false,
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 20,
+      },
+    });
+    api.mockReturnValue({ get } as never);
+
+    await expect(getMyGuests({ page: 1, limit: 20, is_subordinate: true })).resolves.toMatchObject({
+      items: [expect.objectContaining({ id: 's1', is_subordinate: true })],
+    });
+    await expect(getMyGuests({ page: 1, limit: 20, is_subordinate: false })).resolves.toMatchObject(
+      {
+        items: [expect.objectContaining({ id: 'g1', is_subordinate: false })],
+      }
+    );
+  });
+
   it('deletes by guest id', async () => {
     const del = jest.fn().mockResolvedValue({ data: { is_deleted: true, deleted_at: 'now' } });
     api.mockReturnValue({ delete: del } as never);
@@ -95,7 +139,7 @@ describe('guest API', () => {
     });
   });
 
-  it('recreates quietly when register response omits is_subordinate', async () => {
+  it('does not recreate when detail omits is_subordinate after register', async () => {
     const withoutFlag = {
       id: 'guest-3',
       resident_id: 'resident-1',
@@ -108,14 +152,46 @@ describe('guest API', () => {
       updated_at: 'now',
       is_deleted: false,
     };
-    const withFlag = { ...withoutFlag, id: 'guest-4', is_subordinate: true };
+    const post = jest.fn().mockResolvedValue({ data: { id: 'guest-3', created_at: 'now' } });
+    const get = jest.fn().mockResolvedValue({ data: withoutFlag });
+    const del = jest.fn();
+    api.mockReturnValue({ post, get, delete: del } as never);
+
+    await expect(
+      createGuest({
+        resident_id: 'resident-1',
+        guest_name: 'Ada',
+        gender: 'female',
+        relationship: 'family',
+        is_subordinate: true,
+      })
+    ).resolves.toMatchObject({ id: 'guest-3', is_subordinate: true });
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('recreates quietly when detail explicitly returns the opposite flag', async () => {
+    const wrongFlag = {
+      id: 'guest-3',
+      resident_id: 'resident-1',
+      guest_name: 'Ada',
+      gender: 'female',
+      guest_phone_number: null,
+      relationship: 'family',
+      email: null,
+      is_subordinate: false,
+      created_at: 'now',
+      updated_at: 'now',
+      is_deleted: false,
+    };
+    const withFlag = { ...wrongFlag, id: 'guest-4', is_subordinate: true };
     const post = jest
       .fn()
       .mockResolvedValueOnce({ data: { id: 'guest-3', created_at: 'now' } })
       .mockResolvedValueOnce({ data: { id: 'guest-4', created_at: 'now' } });
     const get = jest
       .fn()
-      .mockResolvedValueOnce({ data: withoutFlag })
+      .mockResolvedValueOnce({ data: wrongFlag })
       .mockResolvedValueOnce({ data: withFlag });
     const del = jest.fn().mockResolvedValue({ data: { is_deleted: true, deleted_at: 'now' } });
     api.mockReturnValue({ post, get, delete: del } as never);
@@ -130,12 +206,6 @@ describe('guest API', () => {
       })
     ).resolves.toMatchObject({ id: 'guest-4', is_subordinate: true });
     expect(post).toHaveBeenCalledTimes(2);
-    expect(post).toHaveBeenCalledWith(
-      '/users/guest/register',
-      expect.objectContaining({
-        is_subordinate: true,
-      })
-    );
     expect(del).toHaveBeenCalledWith('/users/guest/guest-3');
   });
 

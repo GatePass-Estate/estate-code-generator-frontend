@@ -38,8 +38,7 @@ export function inviteShareMessage({
   const accessCode = normalizeInviteCode(code);
 
   return (
-    `*You're invited!* 🔑\n\n` +
-    `Hello *${guestName}*, you have been invited to:\n\n` +
+    `Hello *${guestName}*,\n\n` +
     `📍 *Address:* ${destination}\n` +
     `📅 *Date:* ${visitDate}\n` +
     `🕐 *Time:* ${timeWindow}\n\n` +

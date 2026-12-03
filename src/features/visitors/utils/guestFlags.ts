@@ -43,10 +43,10 @@ export function listRememberedGuests(): Guest[] {
 }
 
 /**
- * Merge API pages with session snapshots for optimistic “just saved” rows only.
- * When the API already returns a guest, keep its `is_subordinate` flag as-is.
+ * Optimistic “just saved” rows only. Never overrides an API row’s `is_subordinate`.
+ * When `listIsSubordinate` is set, only inject snapshots that belong on that list.
  */
-export function mergeGuestSnapshots(items: Guest[]): Guest[] {
+export function mergeGuestSnapshots(items: Guest[], listIsSubordinate?: boolean): Guest[] {
   if (guestSnapshotById.size === 0) return items;
 
   const byId = new Map<string, Guest>();
@@ -60,16 +60,26 @@ export function mergeGuestSnapshots(items: Guest[]): Guest[] {
   for (const [id, snap] of guestSnapshotById) {
     if (snap.is_deleted) continue;
     if (byId.has(id)) continue; // API row wins — do not override the flag
-    byId.set(id, {
-      ...snap,
-      is_subordinate: coerceSubordinateFlag(snap.is_subordinate),
-    });
+    const snapFlag = coerceSubordinateFlag(snap.is_subordinate);
+    if (listIsSubordinate !== undefined && snapFlag !== listIsSubordinate) continue;
+    byId.set(id, { ...snap, is_subordinate: snapFlag });
   }
 
   const apiIds = new Set(items.map((g) => g.id));
   const extras = [...byId.values()].filter((g) => !apiIds.has(g.id));
   const fromApi = items.map((g) => byId.get(g.id)!).filter(Boolean);
   return [...extras, ...fromApi];
+}
+
+/** True / false when the API sent the field; null when it was omitted. */
+export function readSubordinateFlag(raw: unknown): boolean | null {
+  const root = (raw ?? {}) as Record<string, unknown>;
+  const data = (root.data && typeof root.data === 'object' ? root.data : root) as Record<
+    string,
+    unknown
+  >;
+  if (!('is_subordinate' in data) && !('isSubordinate' in data)) return null;
+  return coerceSubordinateFlag(data.is_subordinate ?? data.isSubordinate);
 }
 
 /** Treat common API truthy encodings as subordinate. */
