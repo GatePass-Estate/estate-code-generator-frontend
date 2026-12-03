@@ -146,7 +146,14 @@ const AddGuestMobile = () => {
             containerClassName="mb-[19px]"
           />
 
-          <View style={{ gap: 19 }}>
+          <View
+            style={{
+              gap: 19,
+              // Keep the anchored menu above Save/Continue so both options stay tappable.
+              zIndex: listKindMenuVisible ? 40 : 0,
+              elevation: listKindMenuVisible ? 40 : 0,
+            }}
+          >
             <View className="gap-2">
               <Text className="text-2xs font-inter-medium text-[#878686]">Name</Text>
               <AppTextInput
@@ -254,13 +261,14 @@ const AddGuestMobile = () => {
                 </Pressable>
                 {listKindMenuVisible ? (
                   <View
-                    className="absolute left-0 top-full mt-1 min-w-[148px] overflow-hidden rounded-2xl border border-[#E6EAEA] bg-white"
+                    className="absolute left-0 top-full mt-1 min-w-[160px] overflow-hidden rounded-2xl border border-[#E6EAEA] bg-white"
                     style={{
+                      zIndex: 50,
                       shadowColor: '#0A1F29',
                       shadowOpacity: 0.08,
                       shadowRadius: 8,
                       shadowOffset: { width: 0, height: 2 },
-                      elevation: 4,
+                      elevation: 50,
                     }}
                   >
                     {LIST_KIND_OPTIONS.map((option, index) => {
@@ -269,7 +277,10 @@ const AddGuestMobile = () => {
                         <Pressable
                           key={option.value}
                           onPress={() => selectListKind(option.value)}
-                          className={`flex-row items-center justify-between px-3 py-2.5 ${
+                          hitSlop={4}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          className={`min-h-[40px] flex-row items-center justify-between px-3 py-2.5 ${
                             index < LIST_KIND_OPTIONS.length - 1 ? 'border-b border-[#EFF1F1]' : ''
                           } ${selected ? 'bg-[#F3F6F6]' : 'bg-white'}`}
                         >
@@ -288,7 +299,13 @@ const AddGuestMobile = () => {
 
           <View
             className="mt-[90px] items-center gap-3"
-            style={{ paddingBottom: BUTTON_MARGIN_BOTTOM }}
+            style={{
+              paddingBottom: BUTTON_MARGIN_BOTTOM,
+              zIndex: 1,
+              elevation: 1,
+              // Don't let the action row steal taps from the open list-kind menu.
+              pointerEvents: listKindMenuVisible ? 'none' : 'auto',
+            }}
           >
             <PlanNoticeSlot {...saveGuestGate.noticeProps}>
               <View className="w-full flex-row items-center justify-center gap-3">
@@ -331,14 +348,6 @@ const AddGuestMobile = () => {
         onConfirm={() => setErrorModal(null)}
         onClose={() => setErrorModal(null)}
       />
-
-      {listKindMenuVisible ? (
-        <Pressable
-          accessibilityLabel="Dismiss list menu"
-          onPress={() => setListKindMenuVisible(false)}
-          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10 }}
-        />
-      ) : null}
 
       <BottomSheet
         visible={genderSheetVisible}
