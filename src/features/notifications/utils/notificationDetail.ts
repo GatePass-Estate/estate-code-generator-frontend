@@ -15,6 +15,9 @@ const DISPLAY_KEYS: { key: string; label: string }[] = [
   { key: 'device_name', label: 'Device' },
   { key: 'ip_address', label: 'IP address' },
   { key: 'requester_name', label: 'Requested by' },
+  { key: 'applicant_name', label: 'Applicant' },
+  { key: 'applicant_email', label: 'Email' },
+  { key: 'requested_role', label: 'Requested role' },
   { key: 'request_type', label: 'Request type' },
   { key: 'estate_name', label: 'Estate' },
   { key: 'code', label: 'Access code' },
@@ -54,7 +57,7 @@ export function metadataRows(metadata?: Record<string, unknown> | null): DetailR
 
     if (key === 'device_name') {
       rows.push({ label, value: friendlyDeviceName(value) });
-    } else if (key === 'request_type' || key === 'status') {
+    } else if (key === 'request_type' || key === 'requested_role' || key === 'status') {
       rows.push({ label, value: humanize(value) });
     } else {
       rows.push({ label, value });
@@ -84,16 +87,25 @@ export const ANOMALY_NOTIFICATION_TYPE = 'SPATIAL_ANOMALY_DETECTED';
 
 const ANOMALY_DETECTION_ROUTE = '/(protected)/(shared-screens)/ai-store/anomaly-detection';
 
+const MISSING_ID_VALUES = new Set(['', 'None', 'null', 'undefined']);
+
 /**
- * The flagged prediction's id, or null. Push data is stringified server-side, so a missing id can
- * arrive as the literal "None" (Python) or "null".
+ * A record id from notification metadata, or null. Push data is stringified server-side, so a
+ * missing id can arrive as the literal "None" (Python), "null" or "undefined".
  */
-export function anomalyPredictionId(metadata?: Record<string, unknown> | null): string | null {
-  const raw = metadata?.prediction_result_id;
+export function metadataId(
+  metadata: Record<string, unknown> | null | undefined,
+  key: string
+): string | null {
+  const raw = metadata?.[key];
   if (raw === null || raw === undefined) return null;
   const value = String(raw).trim();
-  if (!value || value === 'None' || value === 'null' || value === 'undefined') return null;
-  return value;
+  return MISSING_ID_VALUES.has(value) ? null : value;
+}
+
+/** The flagged prediction's id, or null when the notification doesn't name one. */
+export function anomalyPredictionId(metadata?: Record<string, unknown> | null): string | null {
+  return metadataId(metadata, 'prediction_result_id');
 }
 
 /**

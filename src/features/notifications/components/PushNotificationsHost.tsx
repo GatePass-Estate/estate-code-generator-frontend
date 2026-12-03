@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   addPushListeners,
   addPushTokenRefreshListener,
@@ -8,15 +9,13 @@ import {
 } from '@/src/features/notifications/services/pushNotifications';
 import { refreshEstateEntitlements } from '@/src/features/billing';
 import { markNotificationRead } from '@/src/features/notifications/services/notifications';
-import {
-  ANOMALY_NOTIFICATION_TYPE,
-  anomalyRoute,
-  isPlanChangeNotification,
-} from '@/src/features/notifications/utils/notificationDetail';
+import { activityTarget } from '@/src/features/notifications/utils/activityTarget';
+import { isPlanChangeNotification } from '@/src/features/notifications/utils/notificationDetail';
 import { markBroadcastOpened } from '@/src/features/notifications/utils/readBroadcasts';
 import { useAuthStore } from '@/src/features/auth/store/authStore';
 import { useNotificationStore } from '@/src/features/notifications/store/notificationStore';
 import { useUserStore } from '@/src/store/userStore';
+import { queryKeys } from '@/src/shared/services/api/queryKeys';
 
 /**
  * Registers this device for push once signed in, and reacts to notifications.
@@ -35,6 +34,7 @@ export default function PushNotificationsHost() {
   const userId = useUserStore((state) => state.user_id);
   const sessionId = useAuthStore((state) => state.session_id);
   const refreshCounts = useNotificationStore((state) => state.refreshCounts);
+  const queryClient = useQueryClient();
 
   // Register once per signed-in user rather than on every session-id change.
   const registeredFor = useRef<string | null>(null);
@@ -68,20 +68,35 @@ export default function PushNotificationsHost() {
       onReceived: ({ type }) => {
         void refreshCounts();
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
+        if (type === 'REGISTRATION_PENDING') {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.registrationRequests.all,
+          });
+        }
       },
-      // Broadcasts open their message and anomaly alerts the flagged scan;
-      // everything else is an activity, so land on the Activities tab with that
-      // entry's detail open.
+      // Activities with a screen of their own (anomaly, incident report, edit
+      // request, security settings, ...) open it directly; broadcasts open their
+      // message; anything else lands on the Activities tab with that entry's
+      // detail open.
       onResponse: (payload) => {
         const { broadcast_id, notification_id, type } = payload;
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
-        if (type === ANOMALY_NOTIFICATION_TYPE) {
+        if (type === 'REGISTRATION_PENDING') {
+          void queryClient.invalidateQueries({
+            queryKey: queryKeys.registrationRequests.all,
+          });
+        }
+        // Read the store directly so a role change doesn't re-subscribe the
+        // listener. Before the profile loads (cold start) role-gated types get
+        // null here and fall through to the Info Board, whose modal links on.
+        const target = activityTarget(type, payload, useUserStore.getState().role);
+        if (target) {
           // Skipping the Info Board skips the read-on-open it does, so mark it here.
           const markRead = notification_id
             ? markNotificationRead(notification_id).catch(() => {})
             : Promise.resolve();
           void markRead.finally(() => void refreshCounts());
-          router.push(anomalyRoute(payload));
+          router.push(target.href);
           return;
         }
         void refreshCounts();
@@ -102,7 +117,7 @@ export default function PushNotificationsHost() {
         router.push({ pathname: '/info-board', params });
       },
     });
-  }, [router, refreshCounts]);
+  }, [queryClient, router, refreshCounts]);
 
   return null;
 }

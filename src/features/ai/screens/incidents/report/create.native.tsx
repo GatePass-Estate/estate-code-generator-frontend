@@ -13,7 +13,9 @@ import {
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CheckCircleFilledIcon } from '@/src/assets/svgs';
 import ActionConfirmModal from '@/src/shared/components/feedback/ActionConfirmModal';
+import PromptModal from '@/src/shared/components/feedback/PromptModal';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
 import { sharedStyles, TAB_BAR_FAB_OVERHANG } from '@/src/shared/theme/styles';
@@ -30,6 +32,9 @@ import {
   loadIncidentReportDraft,
   saveIncidentReportDraft,
 } from '@/src/features/ai/utils/incidentReportDraft';
+
+/** iOS can't present the success modal while the confirm modal is still fading out. */
+const CONFIRM_DISMISS_MS = Platform.OS === 'ios' ? 400 : 0;
 
 function parseCategories(value: string | string[] | undefined): string[] {
   if (typeof value !== 'string') return [];
@@ -69,6 +74,9 @@ export default function IncidentReportCreateScreen() {
   const [narrative, setNarrative] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [reportSent, setReportSent] = useState(false);
+  const [successVisible, setSuccessVisible] = useState(false);
+  const leftReport = useRef(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [error, setError] = useState('');
   const clearedDraft = useRef(false);
@@ -150,7 +158,19 @@ export default function IncidentReportCreateScreen() {
     }, [requestAccessWhenReady, returnTo, role, router])
   );
 
+  const finishReport = useCallback(() => {
+    if (leftReport.current) return;
+    leftReport.current = true;
+    setSuccessVisible(false);
+    leaveIncidentReport(returnTo, router);
+  }, [returnTo, router]);
+
   const requestExit = useCallback(async () => {
+    // Report already sent: back acts like "Done" instead of saving a draft.
+    if (reportSent) {
+      finishReport();
+      return;
+    }
     if (submitting || !draftLoaded) return;
     if (!userId) {
       setError('Unable to save your draft. Please sign in again.');
@@ -162,7 +182,7 @@ export default function IncidentReportCreateScreen() {
     } catch {
       setError('Unable to save your draft. Please try again.');
     }
-  }, [draftLoaded, returnTo, router, saveDraft, submitting, userId]);
+  }, [draftLoaded, finishReport, reportSent, returnTo, router, saveDraft, submitting, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -176,7 +196,7 @@ export default function IncidentReportCreateScreen() {
   );
 
   const requestSubmit = () => {
-    if (submitting || checkingAccess) return;
+    if (submitting || checkingAccess || reportSent) return;
     if ((categories.length === 0 && !customCategory) || !title.trim() || !narrative.trim()) {
       setError('Enter a title and details before submitting your report.');
       return;
@@ -186,7 +206,7 @@ export default function IncidentReportCreateScreen() {
   };
 
   const submit = async () => {
-    if (submitting || checkingAccess || !confirmSubmit) return;
+    if (submitting || checkingAccess || reportSent || !confirmSubmit) return;
     setSubmitting(true);
     setError('');
     try {
@@ -199,8 +219,13 @@ export default function IncidentReportCreateScreen() {
       });
       clearedDraft.current = true;
       await clearIncidentReportDraft(userId).catch(() => undefined);
+      setReportSent(true);
       setConfirmSubmit(false);
-      leaveIncidentReport(returnTo, router);
+      // Let the confirm modal finish dismissing before presenting the success modal.
+      if (CONFIRM_DISMISS_MS) {
+        await new Promise((resolve) => setTimeout(resolve, CONFIRM_DISMISS_MS));
+      }
+      if (!leftReport.current) setSuccessVisible(true);
     } catch {
       setConfirmSubmit(false);
       setError('Unable to submit your report. Please try again.');
@@ -275,7 +300,7 @@ export default function IncidentReportCreateScreen() {
           <View className="flex-1" />
           <TouchableOpacity
             onPress={requestSubmit}
-            disabled={submitting || checkingAccess || !draftLoaded}
+            disabled={submitting || checkingAccess || !draftLoaded || reportSent}
             accessibilityRole="button"
             className="mx-auto h-[44px] w-[278px] max-w-[80%] items-center justify-center rounded-full bg-primary"
           >
@@ -298,6 +323,15 @@ export default function IncidentReportCreateScreen() {
         busy={submitting}
         onConfirm={() => void submit()}
         onCancel={() => setConfirmSubmit(false)}
+      />
+      <PromptModal
+        visible={successVisible}
+        icon={<CheckCircleFilledIcon size={40} />}
+        title="Report Sent"
+        message="Your incident report has been submitted. Your estate admins have been notified."
+        confirmLabel="Done"
+        onConfirm={finishReport}
+        onClose={finishReport}
       />
     </SafeAreaView>
   );
