@@ -43,6 +43,7 @@ import {
 export default function IncidentReportCategoryScreen() {
   const router = useRouter();
   const scrollViewRef = useRef<ScrollView>(null);
+  const otherInputRef = useRef<TextInput>(null);
   const otherFocused = useRef(false);
   const { returnTo: returnToParam } = useLocalSearchParams<{ returnTo?: string }>();
   const returnTo = parseIncidentReportReturnTo(returnToParam);
@@ -76,6 +77,8 @@ export default function IncidentReportCategoryScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      // The picker stays mounted under the details screen; start back at the top on return.
+      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
       setDraftLoaded(false);
       void loadIncidentReportDraft(userId)
         .then((draft) => {
@@ -137,7 +140,12 @@ export default function IncidentReportCategoryScreen() {
   const toggle = (label: string) => {
     setError('');
     if (label !== 'other') setOther('');
-    setSelected((current) => toggleIncidentType(current, label));
+    const next = toggleIncidentType(selected, label);
+    setSelected(next);
+    // Selecting "Other" opens the keypad (the keyboardDidShow listener scrolls it into view);
+    // any toggle that leaves "Other" unselected closes it.
+    if (next.some((item) => item.toLowerCase() === 'other')) otherInputRef.current?.focus();
+    else if (otherFocused.current) otherInputRef.current?.blur();
   };
 
   const continueToDetails = async () => {
@@ -166,6 +174,8 @@ export default function IncidentReportCategoryScreen() {
         return;
       }
     }
+    // Don't carry the "Other" keypad over onto the details screen.
+    Keyboard.dismiss();
     router.push({
       pathname: '/(protected)/user/report/create',
       params: {
@@ -283,6 +293,7 @@ export default function IncidentReportCategoryScreen() {
           </View>
 
           <TextInput
+            ref={otherInputRef}
             value={other}
             onFocus={() => {
               otherFocused.current = true;
