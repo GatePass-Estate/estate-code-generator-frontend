@@ -95,8 +95,8 @@ describe('guest API', () => {
     });
   });
 
-  it('keeps subordinate true when detail omits the flag after register', async () => {
-    const registered = {
+  it('recreates quietly when register response omits is_subordinate', async () => {
+    const withoutFlag = {
       id: 'guest-3',
       resident_id: 'resident-1',
       guest_name: 'Ada',
@@ -108,9 +108,17 @@ describe('guest API', () => {
       updated_at: 'now',
       is_deleted: false,
     };
-    const post = jest.fn().mockResolvedValue({ data: { id: 'guest-3', created_at: 'now' } });
-    const get = jest.fn().mockResolvedValue({ data: registered });
-    api.mockReturnValue({ post, get } as never);
+    const withFlag = { ...withoutFlag, id: 'guest-4', is_subordinate: true };
+    const post = jest
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'guest-3', created_at: 'now' } })
+      .mockResolvedValueOnce({ data: { id: 'guest-4', created_at: 'now' } });
+    const get = jest
+      .fn()
+      .mockResolvedValueOnce({ data: withoutFlag })
+      .mockResolvedValueOnce({ data: withFlag });
+    const del = jest.fn().mockResolvedValue({ data: { is_deleted: true, deleted_at: 'now' } });
+    api.mockReturnValue({ post, get, delete: del } as never);
 
     await expect(
       createGuest({
@@ -120,13 +128,15 @@ describe('guest API', () => {
         relationship: 'family',
         is_subordinate: true,
       })
-    ).resolves.toMatchObject({ id: 'guest-3', is_subordinate: true });
+    ).resolves.toMatchObject({ id: 'guest-4', is_subordinate: true });
+    expect(post).toHaveBeenCalledTimes(2);
     expect(post).toHaveBeenCalledWith(
       '/users/guest/register',
       expect.objectContaining({
         is_subordinate: true,
       })
     );
+    expect(del).toHaveBeenCalledWith('/users/guest/guest-3');
   });
 
   it('recreates a guest when only subordinate status changes', async () => {

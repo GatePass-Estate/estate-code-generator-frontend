@@ -25,12 +25,12 @@ const baseGuest = (overrides: Partial<Guest> = {}): Guest => ({
   ...overrides,
 });
 
-describe('guestFlags subordinate overrides', () => {
+describe('guestFlags subordinate flag (API is source of truth)', () => {
   afterEach(() => {
     clearGuestSubordinateFlags();
   });
 
-  it('keeps subordinate true after list/GET omit the flag', () => {
+  it('reads is_subordinate from the guest payload only', () => {
     rememberGuestSubordinateFlag('g1', true);
 
     expect(
@@ -40,14 +40,22 @@ describe('guestFlags subordinate overrides', () => {
         guest_name: 'Ada',
         gender: 'female',
         relationship: 'family',
+        is_subordinate: false,
       }).is_subordinate
-    ).toBe(true);
+    ).toBe(false);
 
-    expect(isSubordinateGuest({ id: 'g1', is_subordinate: false })).toBe(true);
+    expect(isSubordinateGuest({ id: 'g1', is_subordinate: false })).toBe(false);
+    expect(isSubordinateGuest({ id: 'g1', is_subordinate: true })).toBe(true);
   });
 
-  it('keeps guest-list entries off the subordinate list', () => {
-    rememberGuestSubordinateFlag('g2', false);
+  it('coerces common truthy encodings', () => {
+    expect(normalizeGuest({ id: 'a', is_subordinate: 'true' }).is_subordinate).toBe(true);
+    expect(normalizeGuest({ id: 'b', is_subordinate: 1 }).is_subordinate).toBe(true);
+    expect(normalizeGuest({ id: 'c', isSubordinate: true }).is_subordinate).toBe(true);
+  });
+
+  it('does not let session memory override an API flag', () => {
+    rememberGuestSnapshot(baseGuest({ id: 'g2', is_subordinate: false }));
 
     expect(
       normalizeGuest({
@@ -58,23 +66,13 @@ describe('guestFlags subordinate overrides', () => {
         relationship: 'friend',
         is_subordinate: true,
       }).is_subordinate
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  it('can read API truth without the session override', () => {
-    rememberGuestSubordinateFlag('g3', true);
-    expect(
-      normalizeGuest(
-        { id: 'g3', guest_name: 'Cy', is_subordinate: false },
-        { applyOverride: false }
-      ).is_subordinate
-    ).toBe(false);
-  });
-
-  it('forgets overrides after delete', () => {
-    rememberGuestSubordinateFlag('g4', true);
+  it('forgets snapshots after delete', () => {
+    rememberGuestSnapshot(baseGuest({ id: 'g4', is_subordinate: true }));
     forgetGuestSubordinateFlag('g4');
-    expect(isSubordinateGuest({ id: 'g4', is_subordinate: false })).toBe(false);
+    expect(listRememberedSubordinates()).toHaveLength(0);
   });
 
   it('merges a just-saved subordinate into an empty API list', () => {
@@ -86,11 +84,11 @@ describe('guestFlags subordinate overrides', () => {
     expect(listRememberedSubordinates()).toHaveLength(1);
   });
 
-  it('forces is_subordinate on an API row that omitted the flag', () => {
+  it('keeps the API is_subordinate when a snapshot also exists', () => {
     rememberGuestSnapshot(baseGuest({ id: 'g1', is_subordinate: true }));
 
     const merged = mergeGuestSnapshots([baseGuest({ id: 'g1', is_subordinate: false })]);
     expect(merged).toHaveLength(1);
-    expect(merged[0].is_subordinate).toBe(true);
+    expect(merged[0].is_subordinate).toBe(false);
   });
 });

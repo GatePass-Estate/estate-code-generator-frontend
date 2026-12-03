@@ -10,10 +10,7 @@ import { SavedGuestCard } from '@/src/features/visitors/components/SavedGuestCar
 import { filterGuests } from '@/src/features/visitors/utils/filterGuests';
 import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
-import {
-  isSubordinateGuest,
-  listRememberedSubordinates,
-} from '@/src/features/visitors/utils/guestFlags';
+import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { GuestSearchIcon } from '@/src/features/visitors/components/guestIcons';
 import { getErrorMessage } from '@/src/shared/utils/helpers';
@@ -28,22 +25,20 @@ const PAGE_SIZE = 20;
 export default function SubordinatesListScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  // Same unfiltered infinite query as My Guests (shared cache), then keep subordinates only.
-  const guestsQuery = useMyGuestsInfinite(PAGE_SIZE);
+  // Server filter on is_subordinate — flag is the sole guest vs subordinate differentiator.
+  const guestsQuery = useMyGuestsInfinite(PAGE_SIZE, {
+    filters: { is_subordinate: true },
+  });
   const deleteGuestMutation = useDeleteGuest();
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
-  const guests = useMemo(() => {
-    const fromApi = (data?.pages.flatMap((page) => page.items) ?? []).filter((guest) =>
-      isSubordinateGuest(guest)
-    );
-    const byId = new Map(fromApi.map((guest) => [guest.id, guest]));
-    // Session snapshots cover API lag / missing is_subordinate after Save to → Subordinate.
-    for (const guest of listRememberedSubordinates()) {
-      if (!byId.has(guest.id)) byId.set(guest.id, guest);
-    }
-    return [...byId.values()];
-  }, [data]);
+  const guests = useMemo(
+    () =>
+      (data?.pages.flatMap((page) => page.items) ?? []).filter((guest) =>
+        isSubordinateGuest(guest)
+      ),
+    [data]
+  );
   const loading = isFetching && !isFetchingNextPage;
   const filteredGuests = filterGuests(guests, searchQuery);
 

@@ -87,13 +87,37 @@ export function useDeleteGuest() {
 
 function upsertGuestInPages(
   current: InfiniteData<GuestApiResponse, number> | undefined,
-  guest: Guest
+  guest: Guest,
+  /** When set, only keep the guest on lists that match this subordinate filter. */
+  listFilter?: boolean
 ): InfiniteData<GuestApiResponse, number> {
+  const belongs = listFilter === undefined ? true : Boolean(guest.is_subordinate) === listFilter;
+
   if (!current?.pages.length) {
+    if (!belongs) {
+      return {
+        pages: [{ items: [], total: 0, page: 1, limit: GUEST_LIST_LIMIT }],
+        pageParams: [GUEST_LIST_PAGE],
+      };
+    }
     return {
       pages: [{ items: [guest], total: 1, page: 1, limit: GUEST_LIST_LIMIT }],
       pageParams: [GUEST_LIST_PAGE],
     };
+  }
+
+  // Drop from the wrong filtered list (guest ↔ subordinate move).
+  if (!belongs) {
+    const pages = current.pages.map((page) => {
+      const items = page.items.filter((item) => item.id !== guest.id);
+      const removed = page.items.length - items.length;
+      return {
+        ...page,
+        items,
+        total: Math.max(0, page.total - removed),
+      };
+    });
+    return { ...current, pages };
   }
 
   let found = false;
@@ -125,15 +149,26 @@ function upsertGuestInPages(
 function seedGuestLists(guest: Guest) {
   rememberGuestSnapshot(guest);
   queryClient.setQueryData<Guest>(queryKeys.guests.detail(guest.id), guest);
-  queryClient.setQueriesData<InfiniteData<GuestApiResponse, number>>(
-    { queryKey: [...queryKeys.guests.all, 'infinite'] },
-    (current) => upsertGuestInPages(current, guest)
-  );
-  // Ensure the mobile list cache exists even if Subordinates/Guests were never opened.
+
+  const filterSets: (GuestListFilters | undefined)[] = [
+    undefined,
+    { is_subordinate: true },
+    { is_subordinate: false },
+  ];
+
+  // Seed unfiltered + filtered (guest / subordinate) infinite caches so both lists stay correct.
   for (const limit of [MOBILE_GUEST_PAGE_SIZE, GUEST_LIST_LIMIT]) {
-    const key = queryKeys.guests.infinite(limit);
-    const current = queryClient.getQueryData<InfiniteData<GuestApiResponse, number>>(key);
-    queryClient.setQueryData(key, upsertGuestInPages(current, guest));
+    for (const filters of filterSets) {
+      const listFilter =
+        filters && typeof filters.is_subordinate === 'boolean' ? filters.is_subordinate : undefined;
+      const key = queryKeys.guests.infinite(limit, filters);
+      const current = queryClient.getQueryData<InfiniteData<GuestApiResponse, number>>(key);
+      // Only create a cache entry for the matching filtered list (or unfiltered).
+      if (!current && listFilter !== undefined && listFilter !== Boolean(guest.is_subordinate)) {
+        continue;
+      }
+      queryClient.setQueryData(key, upsertGuestInPages(current, guest, listFilter));
+    }
   }
 }
 

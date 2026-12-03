@@ -215,7 +215,7 @@ export default function AddGuestWeb() {
                 setListKind(next);
               }
             }}
-            className="border-0 bg-transparent text-sm font-medium text-primary underline"
+            className="h-7 rounded-xl border border-[#D5DBDE] bg-[#F6F7F7] px-2 text-[11px] font-medium text-primary"
           >
             <option value="guest">guest list</option>
             <option value="subordinate">subordinate list</option>

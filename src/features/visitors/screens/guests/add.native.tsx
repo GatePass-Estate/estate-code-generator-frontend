@@ -41,6 +41,8 @@ const AddGuestMobile = () => {
   const [genderSheetVisible, setGenderSheetVisible] = useState(false);
   const [relationshipSheetVisible, setRelationshipSheetVisible] = useState(false);
   const [listKindMenuVisible, setListKindMenuVisible] = useState(false);
+  const [listKindMenuPos, setListKindMenuPos] = useState({ x: 0, y: 0, width: 0 });
+  const listKindButtonRef = useRef<View>(null);
   const [errorModal, setErrorModal] = useState<string | null>(null);
   const [savedModal, setSavedModal] = useState<{
     title: string;
@@ -97,7 +99,10 @@ const AddGuestMobile = () => {
 
   function openListKindMenu() {
     // Opening the dropdown must not check the box — only an explicit checkbox tap does.
-    setListKindMenuVisible(true);
+    listKindButtonRef.current?.measureInWindow((x, y, width, height) => {
+      setListKindMenuPos({ x, y: y + height + 4, width: Math.max(width, 148) });
+      setListKindMenuVisible(true);
+    });
   }
 
   function selectListKind(next: GuestListKind) {
@@ -222,8 +227,8 @@ const AddGuestMobile = () => {
               />
             </View>
 
-            {/* Checkbox + inline list-kind link dropdown (not a bottom sheet). */}
-            <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-1 self-start py-1">
+            {/* Checkbox + compact list-kind button; light dropdown opens beside it. */}
+            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1 self-start py-1">
               <Pressable
                 onPress={toggleAddToList}
                 accessibilityRole="checkbox"
@@ -242,18 +247,20 @@ const AddGuestMobile = () => {
                   Add to
                 </Text>
               </Pressable>
-              <Pressable
-                onPress={openListKindMenu}
-                hitSlop={6}
-                className="flex-row items-center gap-0.5"
-                accessibilityRole="button"
-                accessibilityLabel={`Save list: ${listKindLabel}`}
-              >
-                <Text className="text-[12px] font-inter-medium leading-[16px] text-primary underline">
-                  {listKindLabel}
-                </Text>
-                <MaterialIcons name="keyboard-arrow-down" size={16} color="#113E55" />
-              </Pressable>
+              <View ref={listKindButtonRef} collapsable={false}>
+                <Pressable
+                  onPress={openListKindMenu}
+                  hitSlop={4}
+                  className="h-7 flex-row items-center gap-0.5 rounded-xl border border-[#D5DBDE] bg-[#F6F7F7] px-2"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Save list: ${listKindLabel}`}
+                >
+                  <Text className="text-[11px] font-inter-medium leading-[14px] text-primary">
+                    {listKindLabel}
+                  </Text>
+                  <MaterialIcons name="keyboard-arrow-down" size={14} color="#113E55" />
+                </Pressable>
+              </View>
             </View>
           </View>
 
@@ -309,30 +316,46 @@ const AddGuestMobile = () => {
         animationType="fade"
         onRequestClose={() => setListKindMenuVisible(false)}
       >
-        <Pressable
-          className="flex-1 justify-center bg-black/30 px-10"
-          onPress={() => setListKindMenuVisible(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            className="overflow-hidden rounded-2xl bg-white"
+        <Pressable className="flex-1" onPress={() => setListKindMenuVisible(false)}>
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: 'absolute',
+              top: listKindMenuPos.y,
+              left: listKindMenuPos.x,
+              minWidth: listKindMenuPos.width || 148,
+            }}
           >
-            {LIST_KIND_OPTIONS.map((option) => {
-              const selected = listKind === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => selectListKind(option.value)}
-                  className="flex-row items-center justify-between border-b border-[#EFF1F1] px-4 py-3.5 last:border-b-0"
-                >
-                  <Text className="text-sm font-inter-light capitalize text-primary">
-                    {option.label}
-                  </Text>
-                  {selected ? <CheckRingIcon /> : <View className="h-6 w-6" />}
-                </Pressable>
-              );
-            })}
-          </Pressable>
+            <Pressable
+              onPress={(e) => e.stopPropagation()}
+              className="overflow-hidden rounded-2xl border border-[#E6EAEA] bg-white"
+              style={{
+                shadowColor: '#0A1F29',
+                shadowOpacity: 0.08,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 2 },
+                elevation: 3,
+              }}
+            >
+              {LIST_KIND_OPTIONS.map((option, index) => {
+                const selected = listKind === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    onPress={() => selectListKind(option.value)}
+                    className={`flex-row items-center justify-between px-3 py-2.5 ${
+                      index < LIST_KIND_OPTIONS.length - 1 ? 'border-b border-[#EFF1F1]' : ''
+                    } ${selected ? 'bg-[#F3F6F6]' : 'bg-white'}`}
+                  >
+                    <Text className="text-[12px] font-inter-medium capitalize text-primary">
+                      {option.label}
+                    </Text>
+                    {selected ? <CheckRingIcon /> : <View className="h-5 w-5" />}
+                  </Pressable>
+                );
+              })}
+            </Pressable>
+          </View>
         </Pressable>
       </Modal>
 

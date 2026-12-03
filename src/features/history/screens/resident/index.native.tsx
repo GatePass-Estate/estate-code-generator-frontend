@@ -103,25 +103,30 @@ function PastHistoryCard({
       className="flex-row items-center justify-between rounded-[8px] bg-white p-4"
     >
       <View className="min-w-0 flex-1 gap-0.5 pr-3">
-        <Text className="font-inter-regular text-caption text-[#878686]">
-          {formatPastHistoryVisitDate(entry.visit_time)}
-        </Text>
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="font-inter-regular text-caption text-[#878686]">
+            {formatPastHistoryVisitDate(entry.visit_time)}
+          </Text>
+          <Text className="text-caption font-inter-regular text-[#878686]">{visitorKind}</Text>
+        </View>
         <Text className="text-sm font-inter-light text-[#0A1F29]" numberOfLines={1}>
           {entry.visitor_fullname}
         </Text>
-        <Text
-          className="text-caption font-inter-regular capitalize text-[#878686]"
-          numberOfLines={1}
-        >
-          {entry.relationship_with_resident}
-        </Text>
-      </View>
-
-      <View className="items-end justify-end gap-1 pl-1">
-        <Text className="text-caption font-inter-regular text-[#878686]">{visitorKind}</Text>
-        <Pressable onPress={onRefresh} hitSlop={8} className="h-8 w-8 items-center justify-center">
-          <HistoryRefreshIcon width={24} height={24} />
-        </Pressable>
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            className="min-w-0 flex-1 text-caption font-inter-regular capitalize text-[#878686]"
+            numberOfLines={1}
+          >
+            {entry.relationship_with_resident}
+          </Text>
+          <Pressable
+            onPress={onRefresh}
+            hitSlop={8}
+            className="h-8 w-8 items-center justify-center"
+          >
+            <HistoryRefreshIcon width={24} height={24} />
+          </Pressable>
+        </View>
       </View>
     </Pressable>
   );

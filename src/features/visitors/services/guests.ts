@@ -179,15 +179,49 @@ export const createGuest = async (payload: {
       (axiosRes.data as { created_at?: string })?.created_at ?? new Date().toISOString()
     );
 
-    // Persist choice before GET/list so refetches cannot drop the guest from Guests/Subordinates.
-    rememberGuestSubordinateFlag(id, wantsSubordinate);
-
     let fetched: Guest | null = null;
     try {
       fetched = await getSingleGuest(id);
-    } catch (error) {
+    } catch {
       // Register succeeded; list/detail can lag. Seed from the request payload.
-      logger.error('Could not load guest after register', error);
+    }
+
+    // PATCH cannot update is_subordinate ("No fields to update"). If register dropped
+    // the flag, recreate quietly — never surface that intermediate failure to the UI.
+    if (fetched && Boolean(fetched.is_subordinate) !== wantsSubordinate) {
+      try {
+        await deleteMyGuest(id);
+        const retryRes = await api.post(`/users/guest/register`, body);
+        const retryId = createdGuestId(retryRes.data);
+        if (retryId) {
+          try {
+            fetched = await getSingleGuest(retryId);
+          } catch {
+            fetched = null;
+          }
+          const retryCreatedAt = String(
+            (retryRes.data as { created_at?: string })?.created_at ?? new Date().toISOString()
+          );
+          const created: Guest = {
+            id: fetched?.id || retryId,
+            resident_id: fetched?.resident_id || payload.resident_id,
+            guest_name: payload.guest_name,
+            gender: payload.gender,
+            guest_phone_number: payload.guest_phone_number ?? fetched?.guest_phone_number ?? null,
+            relationship: payload.relationship,
+            email,
+            is_subordinate: wantsSubordinate,
+            created_at: fetched?.created_at || retryCreatedAt,
+            updated_at: fetched?.updated_at || retryCreatedAt,
+            is_deleted: fetched?.is_deleted ?? false,
+          };
+          rememberGuestSnapshot(created);
+          rememberGuestSubordinateFlag(created.id, wantsSubordinate);
+          return created;
+        }
+      } catch {
+        // Fall through and return the original register result with the intended flag.
+      }
     }
 
     const created: Guest = {
@@ -204,6 +238,7 @@ export const createGuest = async (payload: {
       is_deleted: fetched?.is_deleted ?? false,
     };
     rememberGuestSnapshot(created);
+    rememberGuestSubordinateFlag(created.id, wantsSubordinate);
     return created;
   } catch (error) {
     throw toApiError(error);

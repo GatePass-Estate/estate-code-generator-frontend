@@ -33,7 +33,7 @@ import {
 } from '@/src/shared/components/lists/ListStates';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
-import { isSubordinateGuest, listRememberedGuests } from '@/src/features/visitors/utils/guestFlags';
+import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
 
 const GUEST_PAGE_SIZE = 20;
 
@@ -49,24 +49,21 @@ const MyGuestMobile = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [accessReady, setAccessReady] = useState(false);
   const { requestAccessWhenReady } = useFeatureGate('guest_management', { notice: 'floating' });
-  // Unfiltered list shared with Subordinates; split client-side so a mark-as-subordinate
-  // update is visible immediately without depending on a separate filtered query cache.
+  // Server filter on is_subordinate=false — persisted flag is the sole differentiator.
   const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, {
     enabled: accessReady,
+    filters: { is_subordinate: false },
   });
   const deleteGuestMutation = useDeleteGuest();
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
-  const guests = useMemo(() => {
-    const fromApi = (data?.pages.flatMap((page) => page.items) ?? []).filter(
-      (guest) => !isSubordinateGuest(guest)
-    );
-    const byId = new Map(fromApi.map((guest) => [guest.id, guest]));
-    for (const guest of listRememberedGuests()) {
-      if (!byId.has(guest.id)) byId.set(guest.id, guest);
-    }
-    return [...byId.values()];
-  }, [data]);
+  const guests = useMemo(
+    () =>
+      (data?.pages.flatMap((page) => page.items) ?? []).filter(
+        (guest) => !isSubordinateGuest(guest)
+      ),
+    [data]
+  );
   const loading = !accessReady || (isFetching && !isFetchingNextPage);
   const deleting = deleteGuestMutation.isPending;
   const isFocused = useIsFocused();
