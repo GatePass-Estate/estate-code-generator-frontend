@@ -19,8 +19,9 @@ import { useRegistrationLink } from '@/src/features/admin/hooks/useRegistrationL
 import { buildRegistrationUrl } from '@/src/features/admin/services/registrationLinks';
 import { LinkCopyIcon, LinkTrashIcon } from '@/src/features/admin/components/selfRegistrationIcons';
 
-const DESCRIPTION =
-  'Generate a registration link to share with new community members.\nAnyone with the link can submit a registration request, which an admin must review and approve before the user is added to the community.';
+const DESCRIPTION_LEAD = 'Generate a registration link to share with new community members.';
+const DESCRIPTION_BODY =
+  'Anyone with the link can submit a registration request, which an admin must review and approve before the user is added to the community.';
 
 /** Admin → Register User → Self-Registration Link: one shareable link per estate. */
 export default function SelfRegistrationScreen() {
@@ -110,7 +111,13 @@ export default function SelfRegistrationScreen() {
         className="mt-4 font-inter-light text-[14px] text-[#0A1F29]"
         style={{ textAlign: 'justify' }}
       >
-        {DESCRIPTION}
+        {DESCRIPTION_LEAD}
+      </Text>
+      <Text
+        className="mt-2 font-inter-light text-[14px] text-[#0A1F29]"
+        style={{ textAlign: 'justify' }}
+      >
+        {DESCRIPTION_BODY}
       </Text>
 
       <CopiedToast visible={copied} />
