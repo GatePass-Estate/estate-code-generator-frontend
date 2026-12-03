@@ -313,12 +313,20 @@ export default function ValidationResult() {
                 <View style={styles.guestDetailsCard}>
                   <View style={styles.guestSectionDivider} />
                   <View style={styles.sectionHeadingRow}>
-                    <View style={styles.sectionHeading}>
+                    <View
+                      style={[
+                        styles.sectionHeading,
+                        isSubordinate ? styles.subordinateSectionHeading : null,
+                      ]}
+                    >
                       <View style={styles.sectionLine} />
                       <Text
                         allowFontScaling={false}
                         numberOfLines={1}
-                        style={styles.guestDetailsTitle}
+                        style={[
+                          styles.guestDetailsTitle,
+                          isSubordinate ? styles.subordinateDetailsTitle : null,
+                        ]}
                       >
                         {visitorSectionTitle}
                       </Text>
@@ -696,6 +704,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     textAlignVertical: 'center',
     width: 71,
+  },
+  subordinateSectionHeading: {
+    width: 128,
+  },
+  subordinateDetailsTitle: {
+    width: 108,
   },
   residentSectionLine: {
     backgroundColor: 'rgba(244, 96, 54, 0.45)',

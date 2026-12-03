@@ -3,20 +3,23 @@ import {
   View,
   Text,
   Pressable,
-  Alert,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Modal,
 } from 'react-native';
 import AppTextInput from '@/src/shared/components/form/AppTextInput';
 import BottomSheet from '@/src/shared/components/feedback/BottomSheet';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import PromptModal from '@/src/shared/components/feedback/PromptModal';
+import { Stack, useLocalSearchParams, router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useAddGuest } from '@/src/features/visitors/hooks/useAddGuest';
 import {
   GENDER_OPTIONS,
+  LIST_KIND_OPTIONS,
   RELATIONSHIP_OPTIONS,
-  SAVE_TARGET_OPTIONS,
+  type GuestListKind,
   type GuestSaveTarget,
 } from '@/src/features/visitors/utils/addGuestForm';
 import { sharedStyles } from '@/src/shared/theme/styles';
@@ -28,10 +31,6 @@ import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import HeaderActions from '@/src/features/dashboard/components/HeaderActions';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 
-function showError(message: string) {
-  Alert.alert('Error', message);
-}
-
 const AddGuestMobile = () => {
   const { tabContentPadding } = useAndroidBottomInset();
   const { isSubordinate: isSubordinateParam } = useLocalSearchParams<{
@@ -41,7 +40,13 @@ const AddGuestMobile = () => {
   const scrollRef = useRef<ScrollView>(null);
   const [genderSheetVisible, setGenderSheetVisible] = useState(false);
   const [relationshipSheetVisible, setRelationshipSheetVisible] = useState(false);
-  const [saveTargetSheetVisible, setSaveTargetSheetVisible] = useState(false);
+  const [listKindMenuVisible, setListKindMenuVisible] = useState(false);
+  const [errorModal, setErrorModal] = useState<string | null>(null);
+  const [savedModal, setSavedModal] = useState<{
+    title: string;
+    message: string;
+    listKind: GuestListKind;
+  } | null>(null);
   const saveGuestGate = useFeatureGate('guest_management');
   const {
     name: guestName,
@@ -56,34 +61,64 @@ const AddGuestMobile = () => {
     relationship,
     setRelationship,
     relationshipLabel,
-    saveTarget,
-    setSaveTarget,
-    saveTargetLabel,
-    saveToList,
+    addToList,
+    setAddToList,
+    listKind,
+    setListKind,
+    listKindLabel,
+    saveButtonLabel,
     saving: savingGuest,
+    saveGuest,
     continueToDuration,
   } = useAddGuest({
     platform: 'native',
-    onError: showError,
+    onError: (message) => setErrorModal(message),
     initialSaveTarget,
+    onSaved: (kind) => {
+      setSavedModal({
+        title: 'Saved',
+        message:
+          kind === 'subordinate' ? 'Subordinate saved to your list.' : 'Guest saved to your list.',
+        listKind: kind,
+      });
+    },
   });
 
+  function dismissSavedModal() {
+    const kind = savedModal?.listKind ?? 'guest';
+    setSavedModal(null);
+    router.replace(kind === 'subordinate' ? '/subordinates' : '/user/guests');
+  }
+
+  function toggleAddToList() {
+    if (!addToList && !saveGuestGate.requestAccess()) return;
+    setAddToList(!addToList);
+  }
+
+  function openListKindMenu() {
+    // Opening the dropdown must not check the box — only an explicit checkbox tap does.
+    setListKindMenuVisible(true);
+  }
+
+  function selectListKind(next: GuestListKind) {
+    setListKind(next);
+    setListKindMenuVisible(false);
+  }
+
+  function handleSave() {
+    if (!addToList) return;
+    if (!saveGuestGate.requestAccess()) return;
+    void saveGuest();
+  }
+
   function handleContinue() {
-    if (saveToList && !saveGuestGate.requestAccess()) return;
     void continueToDuration();
   }
 
   function handleNotesFocus() {
-    // Notes sits low on the form; wait for the keyboard, then bring it into view.
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     }, 250);
-  }
-
-  function selectSaveTarget(next: GuestSaveTarget) {
-    if (next !== 'none' && !saveGuestGate.requestAccess()) return;
-    setSaveTarget(next);
-    setSaveTargetSheetVisible(false);
   }
 
   return (
@@ -187,27 +222,119 @@ const AddGuestMobile = () => {
               />
             </View>
 
-            <View className="gap-2">
-              <Text className="text-2xs font-inter-medium text-[#878686]">Save to</Text>
+            {/* Checkbox + inline list-kind link dropdown (not a bottom sheet). */}
+            <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-1 self-start py-1">
               <Pressable
-                onPress={() => setSaveTargetSheetVisible(true)}
-                className="flex-row items-center justify-between rounded-[16px] bg-[#EFF1F1] px-4 py-4"
+                onPress={toggleAddToList}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: addToList }}
+                hitSlop={6}
+                className="flex-row items-center gap-2"
               >
-                <Text className="text-sm font-inter-light text-primary">
-                  {saveTargetLabel ?? 'Do not save to a list'}
+                <View
+                  className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${
+                    addToList ? 'bg-primary' : 'bg-transparent'
+                  }`}
+                >
+                  {addToList ? <MaterialIcons name="check" size={14} color="#F6F7F7" /> : null}
+                </View>
+                <Text className="text-[12px] font-inter-medium leading-[16px] text-primary">
+                  Add to
                 </Text>
-                <ExpandMoreIcon width={24} height={24} color="#9B9797" />
+              </Pressable>
+              <Pressable
+                onPress={openListKindMenu}
+                hitSlop={6}
+                className="flex-row items-center gap-0.5"
+                accessibilityRole="button"
+                accessibilityLabel={`Save list: ${listKindLabel}`}
+              >
+                <Text className="text-[12px] font-inter-medium leading-[16px] text-primary underline">
+                  {listKindLabel}
+                </Text>
+                <MaterialIcons name="keyboard-arrow-down" size={16} color="#113E55" />
               </Pressable>
             </View>
           </View>
 
-          <View className="mt-[90px] items-center" style={{ paddingBottom: BUTTON_MARGIN_BOTTOM }}>
+          <View
+            className="mt-[90px] items-center gap-3"
+            style={{ paddingBottom: BUTTON_MARGIN_BOTTOM }}
+          >
             <PlanNoticeSlot {...saveGuestGate.noticeProps}>
-              <Button label="Continue" loading={savingGuest} onPress={handleContinue} />
+              <View className="w-full flex-row items-center justify-center gap-3">
+                <Button
+                  label={saveButtonLabel}
+                  // Unchecked: primary+disabled → muted grey. Checked: light secondary (swapped vs Continue).
+                  variant={addToList ? 'secondary' : 'primary'}
+                  loading={savingGuest}
+                  disabled={!addToList || savingGuest}
+                  onPress={handleSave}
+                  className="min-w-0 max-w-none flex-1 px-3"
+                />
+                <Button
+                  label="Continue"
+                  loading={false}
+                  disabled={savingGuest}
+                  onPress={handleContinue}
+                  className="min-w-0 max-w-none flex-1 px-3"
+                />
+              </View>
             </PlanNoticeSlot>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <PromptModal
+        visible={savedModal != null}
+        title={savedModal?.title}
+        message={savedModal?.message ?? ''}
+        confirmLabel="OK"
+        onConfirm={dismissSavedModal}
+        onClose={dismissSavedModal}
+      />
+
+      <PromptModal
+        visible={errorModal != null}
+        title="Error"
+        message={errorModal ?? ''}
+        confirmLabel="Close"
+        onConfirm={() => setErrorModal(null)}
+        onClose={() => setErrorModal(null)}
+      />
+
+      <Modal
+        visible={listKindMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setListKindMenuVisible(false)}
+      >
+        <Pressable
+          className="flex-1 justify-center bg-black/30 px-10"
+          onPress={() => setListKindMenuVisible(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            className="overflow-hidden rounded-2xl bg-white"
+          >
+            {LIST_KIND_OPTIONS.map((option) => {
+              const selected = listKind === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => selectListKind(option.value)}
+                  className="flex-row items-center justify-between border-b border-[#EFF1F1] px-4 py-3.5 last:border-b-0"
+                >
+                  <Text className="text-sm font-inter-light capitalize text-primary">
+                    {option.label}
+                  </Text>
+                  {selected ? <CheckRingIcon /> : <View className="h-6 w-6" />}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <BottomSheet
         visible={genderSheetVisible}
@@ -266,40 +393,6 @@ const AddGuestMobile = () => {
                     setRelationship(option.value);
                     setRelationshipSheetVisible(false);
                   }}
-                  className="h-12 w-full flex-row items-center justify-between rounded-2xl bg-[#EFF1F1] px-4"
-                >
-                  <Text className="text-sm font-inter-light text-primary">{option.label}</Text>
-                  {selected ? (
-                    <View className="h-6 w-6 items-center justify-center">
-                      <CheckRingIcon />
-                    </View>
-                  ) : (
-                    <View className="h-6 w-6" />
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </BottomSheet>
-
-      <BottomSheet
-        visible={saveTargetSheetVisible}
-        onClose={() => setSaveTargetSheetVisible(false)}
-        scrimClassName="flex-1 justify-end bg-black/30"
-        panelClassName="rounded-t-[40px] bg-[#F6F7F7] pb-10"
-      >
-        <View className="px-5 pb-4 pt-4">
-          <Text className="mb-6 text-center text-heading-sm font-ubuntu-semibold text-primary">
-            Save to
-          </Text>
-          <View className="gap-2">
-            {SAVE_TARGET_OPTIONS.map((option) => {
-              const selected = saveTarget === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => selectSaveTarget(option.value)}
                   className="h-12 w-full flex-row items-center justify-between rounded-2xl bg-[#EFF1F1] px-4"
                 >
                   <Text className="text-sm font-inter-light text-primary">{option.label}</Text>

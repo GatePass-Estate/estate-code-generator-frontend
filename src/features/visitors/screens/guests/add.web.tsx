@@ -42,8 +42,10 @@ export default function AddGuestWeb() {
     setRelationship: setSelectedRelationships,
     otherRelationship,
     setOtherRelationship,
-    saveTarget,
-    setSaveTarget,
+    addToList,
+    setAddToList,
+    listKind,
+    setListKind,
     saving: running,
     generateCode,
   } = useAddGuest({
@@ -195,25 +197,28 @@ export default function AddGuestWeb() {
           </div>
         </div>
 
-        <div className="input-group-web mt-4">
-          <label htmlFor="saveTarget" className="input-label-web">
-            Save to
+        <div className="mt-4 flex flex-row flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer flex-row items-center gap-2 text-sm text-primary">
+            <input
+              type="checkbox"
+              checked={addToList}
+              onChange={(e) => setAddToList(e.target.checked)}
+            />
+            Add to
           </label>
           <select
-            id="saveTarget"
-            name="saveTarget"
-            value={saveTarget}
+            aria-label="List kind"
+            value={listKind}
             onChange={(e: ChangeEvent<HTMLSelectElement>) => {
               const next = e.target.value;
-              if (next === 'none' || next === 'guest' || next === 'subordinate') {
-                setSaveTarget(next);
+              if (next === 'guest' || next === 'subordinate') {
+                setListKind(next);
               }
             }}
-            className="input-style-web"
+            className="border-0 bg-transparent text-sm font-medium text-primary underline"
           >
-            <option value="none">Do not save to a list</option>
-            <option value="guest">Guest List</option>
-            <option value="subordinate">Subordinate List</option>
+            <option value="guest">guest list</option>
+            <option value="subordinate">subordinate list</option>
           </select>
         </div>
 

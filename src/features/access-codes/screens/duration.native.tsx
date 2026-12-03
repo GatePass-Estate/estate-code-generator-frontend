@@ -488,12 +488,12 @@ export default function SetAccessCodeDurationScreen() {
           </Pressable>
         </Expand>
 
-        {/* Only UI addition for task0028 — previous Set Duration layout otherwise unchanged. */}
+        {/* Align with PlanSwitchRow left edge (card content starts at px-4). */}
         <Pressable
           onPress={() => setShareToEmail((prev) => !prev)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: shareToEmail }}
-          className="mt-6 flex-row items-center gap-2.5 self-start py-1"
+          className="mt-6 flex-row items-center gap-2.5 self-start px-4 py-1"
         >
           <View
             className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${

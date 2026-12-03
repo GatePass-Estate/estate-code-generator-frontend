@@ -20,7 +20,10 @@ export type InviteDetails = {
   code: InviteParam;
 };
 
-/** Text for the mobile share sheet. */
+/**
+ * WhatsApp / native share sheet copy.
+ * `timeframe` is the full window (e.g. "1pm to 2pm") used as start_time to end_time.
+ */
 export function inviteShareMessage({
   name,
   address,
@@ -28,16 +31,29 @@ export function inviteShareMessage({
   timeframe,
   code,
 }: InviteDetails): string {
-  return `You're invited!\n\nName: ${name}\nDestination: ${address}\nDate: ${date}\nTime: ${timeframe}\nCode: ${code}`;
+  const guestName = paramString(name);
+  const destination = paramString(address);
+  const visitDate = paramString(date);
+  const timeWindow = paramString(timeframe);
+  const accessCode = normalizeInviteCode(code);
+
+  return (
+    `*You're invited!* 🔑\n\n` +
+    `Hello *${guestName}*, you have been invited to:\n\n` +
+    `📍 *Address:* ${destination}\n` +
+    `📅 *Date:* ${visitDate}\n` +
+    `🕐 *Time:* ${timeWindow}\n\n` +
+    `*Your access code*\n` +
+    '```' +
+    accessCode +
+    '```' +
+    `\n\nPlease show this code to security at the gate. It is only valid during the time above.\n\n` +
+    `Powered by Defvault Ltd.\n` +
+    `🌐 https://gatepassng.com`
+  );
 }
 
 /** Text for web sharing (Web Share API, social links and email); empty details are left out. */
 export function inviteShareText({ name, address, date, timeframe, code }: InviteDetails): string {
-  const parts: string[] = [];
-  if (name) parts.push(`Name: ${name}`);
-  if (address) parts.push(`Destination: ${address}`);
-  if (date) parts.push(`Date: ${date}`);
-  if (timeframe) parts.push(`Timeframe: ${timeframe}`);
-  parts.push(`Access code: ${code}`);
-  return parts.join('\n');
+  return inviteShareMessage({ name, address, date, timeframe, code });
 }

@@ -32,6 +32,8 @@ export default function EditGuestScreen() {
   const guestId = paramValue(params.id);
   const guestQuery = useGuest(guestId);
   const updateGuestMutation = useUpdateGuest();
+  /** List the user opened edit from — used so Save does not stack a duplicate list screen. */
+  const openedAsSubordinate = paramValue(params.isSubordinate) === 'true';
 
   const [name, setName] = useState(paramValue(params.guestName));
   const [email, setEmail] = useState(paramValue(params.email));
@@ -41,7 +43,7 @@ export default function EditGuestScreen() {
   const [relationship, setRelationship] = useState<RelationshipType>(
     (paramValue(params.relationship) as RelationshipType) || null
   );
-  const [isSubordinate, setIsSubordinate] = useState(paramValue(params.isSubordinate) === 'true');
+  const [isSubordinate, setIsSubordinate] = useState(openedAsSubordinate);
   const [genderSheetVisible, setGenderSheetVisible] = useState(false);
   const [relationshipSheetVisible, setRelationshipSheetVisible] = useState(false);
   const [hydrated, setHydrated] = useState(Boolean(paramValue(params.guestName)));
@@ -106,8 +108,14 @@ export default function EditGuestScreen() {
           is_subordinate: isSubordinate,
         },
       });
-      // Land on the list that matches the saved flag; cache already holds server truth.
-      router.replace(isSubordinate ? '/subordinates' : '/user/guests');
+      // Same list as we came from → pop edit (avoid subordinates → edit → subordinates stack).
+      // Cross-list move (guest ↔ subordinate) → replace edit with the destination list.
+      const target = isSubordinate ? '/subordinates' : '/user/guests';
+      if (isSubordinate === openedAsSubordinate && router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace(target);
+      }
     } catch (error) {
       showError('Could not save', getErrorMessage(error)?.trim() || 'Please try again later.');
     }
@@ -235,7 +243,7 @@ export default function EditGuestScreen() {
             />
           </View>
           <Text
-            className="mt-1 text-caption font-inter-semibold leading-[14px] text-primary"
+            className="text-caption font-inter-semibold leading-[14px] text-primary"
             style={{ includeFontPadding: false }}
           >
             Mark as Subordinate

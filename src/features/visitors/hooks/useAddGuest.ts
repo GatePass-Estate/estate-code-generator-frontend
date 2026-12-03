@@ -8,10 +8,12 @@ import { getErrorMessage, timeCalc } from '@/src/shared/utils/helpers';
 import { logger } from '@/src/shared/utils/logger';
 import {
   GENDER_OPTIONS,
+  LIST_KIND_OPTIONS,
   RELATIONSHIP_OPTIONS,
-  SAVE_TARGET_OPTIONS,
   addGuestFormError,
   optionLabel,
+  saveButtonLabel,
+  type GuestListKind,
   type GuestSaveTarget,
 } from '@/src/features/visitors/utils/addGuestForm';
 
@@ -23,16 +25,23 @@ type Options = {
   onError: (message: string) => void;
   /** The code was created but saving the guest failed (web). */
   onWarning?: (message: string) => void;
-  /** Prefill save target when opened from Subordinates → Add. */
+  /** Success after an explicit Save (mobile). */
+  onSaved?: (listKind: GuestListKind) => void;
+  /** Prefill when opened from Subordinates. */
   initialSaveTarget?: GuestSaveTarget;
 };
 
 /**
- * Add Guest form (web and mobile): field state, validation, saving the guest and continuing to a
- * code. Mobile continues to the duration screen; web generates the code here.
- * Save target is a single selector (none | guest | subordinate) — no separate Save button on mobile.
+ * Add Guest form: checkbox + inline list kind. Save only via explicit Save or after
+ * code generation — never on Continue alone.
  */
-export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 'none' }: Options) {
+export function useAddGuest({
+  platform,
+  onError,
+  onWarning,
+  onSaved,
+  initialSaveTarget = 'none',
+}: Options) {
   const router = useRouter();
   const createGuestMutation = useCreateGuest();
   const generateCodeMutation = useGenerateCode();
@@ -44,11 +53,14 @@ export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 
     platform === 'web' ? 'friend' : null
   );
   const [otherRelationship, setOtherRelationship] = useState('');
-  const [saveTarget, setSaveTarget] = useState<GuestSaveTarget>(initialSaveTarget);
+  const [addToList, setAddToList] = useState(initialSaveTarget !== 'none');
+  const [listKind, setListKind] = useState<GuestListKind>(
+    initialSaveTarget === 'subordinate' ? 'subordinate' : 'guest'
+  );
   const [saving, setSaving] = useState(false);
 
-  const isSubordinate = saveTarget === 'subordinate';
-  const saveToList = saveTarget === 'guest' || saveTarget === 'subordinate';
+  const isSubordinate = addToList && listKind === 'subordinate';
+  const saveToList = addToList;
 
   const validate = (): boolean => {
     const message = addGuestFormError({ name, gender, relationship, otherRelationship }, platform);
@@ -66,34 +78,24 @@ export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 
       is_subordinate: isSubordinate,
     });
 
-  /**
-   * Mobile Continue: persist to guest/subordinate list when selected, then open Set Duration.
-   * Code-only (none) skips create.
-   */
-  async function continueToDuration() {
+  /** Explicit Save guest / Save subordinate — does not open Set Duration. */
+  async function saveGuest() {
     if (saving) return;
+    if (!addToList) {
+      onError('Turn on “Add to list” to save this person.');
+      return;
+    }
     if (!validate()) return;
 
     setSaving(true);
     try {
-      if (saveToList) {
-        await createGuest();
+      await createGuest();
+      onSaved?.(listKind);
+      if (!onSaved) {
+        router.replace(listKind === 'subordinate' ? '/subordinates' : '/user/guests');
       }
-      router.push({
-        pathname: '/duration',
-        params: {
-          visitorName: name.trim(),
-          relationship: relationship as string,
-          gender: gender as string,
-          // Already saved above when a list target was chosen.
-          saveGuest: 'false',
-          email: email.trim(),
-          notes: notes.trim(),
-          isSubordinate: isSubordinate ? 'true' : 'false',
-        },
-      });
     } catch (error) {
-      logger.error('Could not save guest before duration', error);
+      logger.error('Could not save guest/subordinate', error);
       onError(
         getErrorMessage(error)?.trim() ||
           (isSubordinate
@@ -105,7 +107,29 @@ export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 
     }
   }
 
-  /** Web: generate the code now, optionally save the guest, then open the invite. */
+  /**
+   * Mobile Continue: open Set Duration without saving.
+   * If Add to list is checked, duration generates then saves (saveGuest=true).
+   */
+  async function continueToDuration() {
+    if (saving) return;
+    if (!validate()) return;
+
+    router.push({
+      pathname: '/duration',
+      params: {
+        visitorName: name.trim(),
+        relationship: relationship as string,
+        gender: gender as string,
+        saveGuest: saveToList ? 'true' : 'false',
+        email: email.trim(),
+        notes: notes.trim(),
+        isSubordinate: isSubordinate ? 'true' : 'false',
+      },
+    });
+  }
+
+  /** Web: generate the code now, then save to the list if the checkbox is on. */
   async function generateCode() {
     if (!validate()) return;
     setSaving(true);
@@ -168,12 +192,16 @@ export function useAddGuest({ platform, onError, onWarning, initialSaveTarget = 
     relationshipLabel: optionLabel(RELATIONSHIP_OPTIONS, relationship),
     otherRelationship,
     setOtherRelationship,
-    saveTarget,
-    setSaveTarget,
-    saveTargetLabel: optionLabel(SAVE_TARGET_OPTIONS, saveTarget),
+    addToList,
+    setAddToList,
+    listKind,
+    setListKind,
+    listKindLabel: optionLabel(LIST_KIND_OPTIONS, listKind) ?? 'guest list',
+    saveButtonLabel: saveButtonLabel(listKind),
     saveToList,
     isSubordinate,
     saving,
+    saveGuest,
     continueToDuration,
     generateCode,
   };
