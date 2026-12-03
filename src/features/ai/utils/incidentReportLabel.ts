@@ -1,3 +1,8 @@
+import {
+  type IncidentApiCategory,
+  resolveApiCategory,
+} from '@/src/features/ai/components/incidents/categoryIcons';
+
 type ReportLabelSource = {
   title?: string | null;
   custom_category?: string | null;
@@ -11,6 +16,11 @@ export function incidentReportTitle(report: ReportLabelSource): string {
   const category = report.category?.[0];
   if (!category) return 'Incident Report';
   return category.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+/** Card icon: the first category's icon; a custom-only report (no categories) shows `other`. */
+export function incidentReportIconCategory(report: ReportLabelSource): IncidentApiCategory {
+  return resolveApiCategory(report.category?.[0]);
 }
 
 /** `Sent: 1st January, 2026`. An unreadable date is blank so the card does not show `Invalid Date`. */

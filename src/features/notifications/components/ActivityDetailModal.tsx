@@ -1,13 +1,13 @@
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import ActivityIcon from '@/src/features/notifications/components/ActivityIcon';
+import { activityTarget } from '@/src/features/notifications/utils/activityTarget';
 import {
-  ANOMALY_NOTIFICATION_TYPE,
-  anomalyRoute,
   formatFullTimestamp,
   metadataRows,
 } from '@/src/features/notifications/utils/notificationDetail';
 import type { NotificationItem } from '@/src/features/notifications/types/notification';
+import { useUserStore } from '@/src/store/userStore';
 
 /**
  * Detail view for a single activity item.
@@ -23,15 +23,18 @@ export default function ActivityDetailModal({
   activity: NotificationItem | null;
   onClose: () => void;
 }) {
+  const role = useUserStore((state) => state.role);
+
   if (!activity) return null;
 
   const rows = metadataRows(activity.metadata);
-  const isAnomaly = activity.type === ANOMALY_NOTIFICATION_TYPE;
+  // Where this activity leads (anomaly, report, profile, ...); null when it has nowhere to go.
+  const target = activityTarget(activity.type, activity.metadata, role);
 
-  const viewAnomaly = () => {
-    const route = anomalyRoute(activity.metadata);
+  const openTarget = () => {
+    if (!target) return;
     onClose();
-    router.push(route);
+    router.push(target.href);
   };
 
   return (
@@ -74,13 +77,13 @@ export default function ActivityDetailModal({
             )}
           </ScrollView>
 
-          {isAnomaly ? (
+          {target ? (
             <>
               <Pressable
-                onPress={viewAnomaly}
+                onPress={openTarget}
                 className="bg-primary rounded-full h-11 items-center justify-center mt-6"
               >
-                <Text className="text-[#F6F7F7] font-ubuntu-semibold text-sm">View anomaly</Text>
+                <Text className="text-[#F6F7F7] font-ubuntu-semibold text-sm">{target.label}</Text>
               </Pressable>
               <Pressable
                 onPress={onClose}
