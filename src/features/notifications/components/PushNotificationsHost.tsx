@@ -8,11 +8,8 @@ import {
 } from '@/src/features/notifications/services/pushNotifications';
 import { refreshEstateEntitlements } from '@/src/features/billing';
 import { markNotificationRead } from '@/src/features/notifications/services/notifications';
-import {
-  ANOMALY_NOTIFICATION_TYPE,
-  anomalyRoute,
-  isPlanChangeNotification,
-} from '@/src/features/notifications/utils/notificationDetail';
+import { activityTarget } from '@/src/features/notifications/utils/activityTarget';
+import { isPlanChangeNotification } from '@/src/features/notifications/utils/notificationDetail';
 import { markBroadcastOpened } from '@/src/features/notifications/utils/readBroadcasts';
 import { useAuthStore } from '@/src/features/auth/store/authStore';
 import { useNotificationStore } from '@/src/features/notifications/store/notificationStore';
@@ -69,19 +66,24 @@ export default function PushNotificationsHost() {
         void refreshCounts();
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
       },
-      // Broadcasts open their message and anomaly alerts the flagged scan;
-      // everything else is an activity, so land on the Activities tab with that
-      // entry's detail open.
+      // Activities with a screen of their own (anomaly, incident report, edit
+      // request, security settings, ...) open it directly; broadcasts open their
+      // message; anything else lands on the Activities tab with that entry's
+      // detail open.
       onResponse: (payload) => {
         const { broadcast_id, notification_id, type } = payload;
         if (isPlanChangeNotification(type)) refreshEstateEntitlements();
-        if (type === ANOMALY_NOTIFICATION_TYPE) {
+        // Read the store directly so a role change doesn't re-subscribe the
+        // listener. Before the profile loads (cold start) role-gated types get
+        // null here and fall through to the Info Board, whose modal links on.
+        const target = activityTarget(type, payload, useUserStore.getState().role);
+        if (target) {
           // Skipping the Info Board skips the read-on-open it does, so mark it here.
           const markRead = notification_id
             ? markNotificationRead(notification_id).catch(() => {})
             : Promise.resolve();
           void markRead.finally(() => void refreshCounts());
-          router.push(anomalyRoute(payload));
+          router.push(target.href);
           return;
         }
         void refreshCounts();

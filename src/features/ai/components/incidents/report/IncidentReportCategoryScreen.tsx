@@ -25,7 +25,10 @@ import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
 import { sharedStyles, TAB_BAR_FAB_OVERHANG } from '@/src/shared/theme/styles';
 import { useUserStore } from '@/src/store/userStore';
-import { formatApiCategoryLabel } from '@/src/features/ai/components/incidents/categoryIcons';
+import {
+  formatApiCategoryLabel,
+  IncidentCategoryIcon,
+} from '@/src/features/ai/components/incidents/categoryIcons';
 import {
   type IncidentReportDraft,
   clearIncidentReportDraft,
@@ -237,22 +240,43 @@ export default function IncidentReportCategoryScreen() {
           <View className={hasStoredDraft ? 'mt-[16px] gap-[12px]' : 'mt-[40px] gap-[16px]'}>
             {incidentTypes.map((categoryId) => {
               const checked = selected.includes(categoryId);
+              const isOther = categoryId.toLowerCase() === 'other';
               return (
                 <TouchableOpacity
                   key={categoryId}
                   onPress={() => toggle(categoryId)}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked }}
-                  className="h-6 flex-row items-center"
+                  className="min-h-[38px] flex-row items-center"
                 >
-                  <View
-                    className={`h-[16px] w-[16px] items-center justify-center rounded-[2px] border-[1.5px] border-primary ${checked ? 'bg-primary' : ''}`}
-                  >
-                    {checked && <Feather name="check" size={12} color="#F6F7F7" />}
+                  <View className="h-6 w-6 items-center justify-center">
+                    <View
+                      className={`h-[16px] w-[16px] items-center justify-center rounded-[2px] border-[1.5px] border-primary ${checked ? 'bg-primary' : ''}`}
+                    >
+                      {checked && <Feather name="check" size={12} color="#F6F7F7" />}
+                    </View>
                   </View>
-                  <Text className="ml-[22px] font-ubuntu-regular text-[15px] leading-[18px] text-[#0A1F29]">
-                    {formatApiCategoryLabel(categoryId)}
-                  </Text>
+                  {/* Figma 8730:18205: label pill with the category icon; "Other" has no pill. */}
+                  <View
+                    className={`ml-[7px] h-[38px] flex-1 flex-row items-center justify-between rounded-[16px] px-4 ${
+                      isOther ? '' : checked ? 'bg-primary' : 'bg-[#EFF1F1]'
+                    }`}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      className={`mr-3 flex-shrink font-ubuntu-regular text-[15px] leading-[18px] ${
+                        checked && !isOther ? 'text-[#EFF1F1]' : 'text-[#0A1F29]'
+                      }`}
+                    >
+                      {formatApiCategoryLabel(categoryId)}
+                    </Text>
+                    <IncidentCategoryIcon
+                      category={categoryId}
+                      size={24}
+                      filled={checked}
+                      color={checked && !isOther ? '#EFF1F1' : '#113E55'}
+                    />
+                  </View>
                 </TouchableOpacity>
               );
             })}
@@ -274,7 +298,7 @@ export default function IncidentReportCategoryScreen() {
             placeholder={selected.includes('other') ? 'Describe the incident type' : ''}
             placeholderTextColor="#878686"
             accessibilityLabel="Other incident type"
-            className="mt-3 h-[43px] rounded-[8px] bg-[#EFF1F1] px-4 font-inter-regular text-[14px] text-[#0A1F29]"
+            className="ml-[31px] h-[38px] rounded-[16px] bg-[#EFF1F1] px-4 font-inter-regular text-[14px] text-[#0A1F29]"
           />
 
           {error ? (
