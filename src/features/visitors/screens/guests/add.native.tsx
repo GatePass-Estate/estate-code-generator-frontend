@@ -79,7 +79,12 @@ const AddGuestMobile = () => {
   function dismissSavedModal() {
     const kind = savedModal?.listKind ?? 'guest';
     setSavedModal(null);
-    router.replace(kind === 'subordinate' ? '/subordinates' : '/user/guests');
+    // returnTo=/user so Back from the list returns home (code-gen), not Settings.
+    if (kind === 'subordinate') {
+      router.replace({ pathname: '/subordinates', params: { returnTo: '/user' } });
+      return;
+    }
+    router.replace('/user/guests');
   }
 
   function toggleAddToList() {

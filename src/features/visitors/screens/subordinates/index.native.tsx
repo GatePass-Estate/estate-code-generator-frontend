@@ -1,6 +1,6 @@
 import { View, Text, FlatList, Alert, RefreshControl } from 'react-native';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { logger } from '@/src/shared/utils/logger';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import AppTextInput from '@/src/shared/components/form/AppTextInput';
@@ -25,6 +25,8 @@ import {
 const PAGE_SIZE = 20;
 
 export default function SubordinatesListScreen() {
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnToPath = Array.isArray(returnTo) ? returnTo[0] : returnTo;
   const [searchQuery, setSearchQuery] = useState('');
   const [pullRefreshing, setPullRefreshing] = useState(false);
   // is_subordinate=true only — enforced in the request and again when rendering.
@@ -91,6 +93,11 @@ export default function SubordinatesListScreen() {
       <ScreenHeader
         title="Subordinate List"
         onBack={() => {
+          // After Save subordinate from Add Guest, go home — not Settings/More.
+          if (returnToPath === '/user' || returnToPath === '/user/') {
+            router.replace('/user');
+            return;
+          }
           if (router.canGoBack()) router.back();
           else router.replace('/settings');
         }}

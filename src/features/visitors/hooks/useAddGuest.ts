@@ -92,7 +92,11 @@ export function useAddGuest({
       await createGuest();
       onSaved?.(listKind);
       if (!onSaved) {
-        router.replace(listKind === 'subordinate' ? '/subordinates' : '/user/guests');
+        if (listKind === 'subordinate') {
+          router.replace({ pathname: '/subordinates', params: { returnTo: '/user' } });
+        } else {
+          router.replace('/user/guests');
+        }
       }
     } catch (error) {
       logger.error('Could not save guest/subordinate', error);
