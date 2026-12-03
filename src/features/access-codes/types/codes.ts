@@ -27,6 +27,9 @@ export type Codes = {
   severity?: 'low' | 'medium' | 'high' | null;
   prediction_result_id?: string | null;
   receiver: ReceiverType;
+  is_subordinate?: boolean;
+  additional_note?: string | null;
+  guest_email?: string | null;
 };
 
 export type CodesApiResponse = {

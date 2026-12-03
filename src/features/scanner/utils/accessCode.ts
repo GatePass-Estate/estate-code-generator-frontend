@@ -88,7 +88,12 @@ export const extractScannedAccessCode = (value: string) => {
 export function guestDetailsFromValidation(
   result: Pick<
     Codes,
-    'visitor_fullname' | 'relationship_with_resident' | 'gender' | 'hashed_code' | 'receiver'
+    | 'visitor_fullname'
+    | 'relationship_with_resident'
+    | 'gender'
+    | 'hashed_code'
+    | 'receiver'
+    | 'is_subordinate'
   >
 ): GuestDetails {
   return {
@@ -101,6 +106,7 @@ export function guestDetailsFromValidation(
     resident_phone_number: '',
     code: result.hashed_code,
     isResident: result.receiver === 'resident',
+    is_subordinate: Boolean(result.is_subordinate),
   };
 }
 

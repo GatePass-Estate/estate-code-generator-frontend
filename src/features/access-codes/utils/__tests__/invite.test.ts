@@ -13,7 +13,7 @@ describe('invite helpers', () => {
     expect(paramString(['a', 'b'])).toBe('ab');
   });
 
-  it('builds the mobile share message', () => {
+  it('builds the WhatsApp share message', () => {
     expect(
       inviteShareMessage({
         name: 'Ada',
@@ -23,13 +23,27 @@ describe('invite helpers', () => {
         code: 'abc',
       })
     ).toBe(
-      "You're invited!\n\nName: Ada\nAddress: 1 Road\nDate: 01/01/2030\nTime: 1pm to 2pm\nCode: abc"
+      `Hello *Ada*,\n\n` +
+        `📍 *Address:* 1 Road\n` +
+        `📅 *Date:* 01/01/2030\n` +
+        `🕐 *Time:* 1pm to 2pm\n\n` +
+        `*Your access code*\n` +
+        '```abc```' +
+        `\n\nPlease show this code to security at the gate. It is only valid during the time above.\n\n` +
+        `Powered by Defvault Ltd.\n` +
+        `🌐 https://gatepassng.com`
     );
   });
 
-  it('leaves empty details out of the web share text', () => {
-    expect(inviteShareText({ name: 'Ada', date: '01/01/2030', code: 'abc' })).toBe(
-      'Name: Ada\nDate: 01/01/2030\nAccess code: abc'
-    );
+  it('uses the same WhatsApp template for web share text', () => {
+    expect(
+      inviteShareText({
+        name: 'Ada',
+        address: '1 Road',
+        date: '01/01/2030',
+        timeframe: '1pm to 2pm',
+        code: 'ab c',
+      })
+    ).toContain('```abc```');
   });
 });

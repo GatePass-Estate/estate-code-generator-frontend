@@ -29,6 +29,9 @@ export type VisitorLogEntry = {
   visit_time: string;
   resident_fullname?: string | null;
   usage_count?: number | null;
+  code_deleted?: boolean | null;
+  additional_note?: string | null;
+  is_subordinate?: boolean;
 };
 
 export type ResidentLogListResponse = {

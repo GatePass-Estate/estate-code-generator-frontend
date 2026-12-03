@@ -18,7 +18,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import images from '@/src/shared/constants/images';
 import { SavedGuestCard } from '@/src/features/visitors/components/SavedGuestCard';
-import { filterGuests } from '@/src/features/visitors/utils/filterGuests';
+import {
+  filterGuests,
+  filterGuestsBySubordinateFlag,
+} from '@/src/features/visitors/utils/filterGuests';
 import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import { GenderType, RelationshipType } from '@/src/shared/types/general';
 import { sharedStyles } from '@/src/shared/theme/styles';
@@ -32,6 +35,7 @@ import {
   ListPlaceholder,
 } from '@/src/shared/components/lists/ListStates';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
+import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
 
 const GUEST_PAGE_SIZE = 20;
 
@@ -47,11 +51,18 @@ const MyGuestMobile = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [accessReady, setAccessReady] = useState(false);
   const { requestAccessWhenReady } = useFeatureGate('guest_management', { notice: 'floating' });
-  const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, { enabled: accessReady });
+  // is_subordinate=false only — enforced in the request and again when rendering.
+  const guestsQuery = useMyGuestsInfinite(GUEST_PAGE_SIZE, {
+    enabled: accessReady,
+    filters: { is_subordinate: false },
+  });
   const deleteGuestMutation = useDeleteGuest();
   const { refetch, data, isFetching, isError, hasNextPage, isFetchingNextPage, fetchNextPage } =
     guestsQuery;
-  const guests = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data]);
+  const guests = useMemo(
+    () => filterGuestsBySubordinateFlag(data?.pages.flatMap((page) => page.items) ?? [], false),
+    [data]
+  );
   const loading = !accessReady || (isFetching && !isFetchingNextPage);
   const deleting = deleteGuestMutation.isPending;
   const isFocused = useIsFocused();
@@ -124,10 +135,14 @@ const MyGuestMobile = () => {
     name,
     relationship_with_resident,
     gender,
+    email,
+    isSubordinate,
   }: {
     name: string;
     gender: GenderType;
     relationship_with_resident: RelationshipType;
+    email?: string | null;
+    isSubordinate?: boolean;
   }) {
     router.push({
       pathname: '/duration',
@@ -136,6 +151,8 @@ const MyGuestMobile = () => {
         relationship: relationship_with_resident ?? 'other',
         gender: gender ?? 'prefer_not_to_say',
         saveGuest: 'false',
+        email: email ?? '',
+        isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
   }
@@ -195,7 +212,7 @@ const MyGuestMobile = () => {
         <View className="h-11 min-w-0 flex-1 flex-row items-center rounded-[16px] border-[0.5px] border-[#113E55] bg-[#EFF1F1] px-4">
           <GuestSearchIcon />
           <AppTextInput
-            placeholder="Search "
+            placeholder="Search Guest List"
             placeholderTextColor="#113E55"
             className="ml-1 flex-1"
             value={searchQuery}
@@ -286,6 +303,9 @@ const MyGuestMobile = () => {
         renderItem={({ item }) => (
           <SavedGuestCard
             guest={item}
+            onEditPress={() =>
+              router.push({ pathname: '/guests/edit/[id]', params: guestEditParams(item) })
+            }
             onDeletePress={() => {
               Alert.alert(
                 'Delete guest',
@@ -306,6 +326,8 @@ const MyGuestMobile = () => {
                 name: item.guest_name,
                 relationship_with_resident: item.relationship as RelationshipType,
                 gender: item.gender as GenderType,
+                email: item.email,
+                isSubordinate: item.is_subordinate,
               })
             }
           />

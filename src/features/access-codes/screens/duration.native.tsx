@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
 import {
   FormChevronRightIcon,
   UpcomingCalendarIcon,
@@ -124,6 +125,9 @@ export default function SetAccessCodeDurationScreen() {
     relationship?: string;
     gender?: string;
     saveGuest?: string;
+    email?: string;
+    notes?: string;
+    isSubordinate?: string;
   }>();
 
   const visitorName = params.visitorName?.trim() || 'Guest';
@@ -134,6 +138,10 @@ export default function SetAccessCodeDurationScreen() {
   ) as RelationshipType;
   const gender = (GENDERS.has(genderParam) ? genderParam : 'prefer_not_to_say') as GenderType;
   const shouldSaveGuest = params.saveGuest === 'true';
+  const guestEmail = params.email?.trim() || '';
+  const additionalNote = params.notes?.trim() || '';
+  const isSubordinate = params.isSubordinate === 'true';
+  const [shareToEmail, setShareToEmail] = useState(false);
 
   // Duration lives outside the tab navigator (shared-screens); no tab bar to hide.
 
@@ -241,6 +249,10 @@ export default function SetAccessCodeDurationScreen() {
         visitor_fullname: visitorName,
         relationship_with_resident: relationship,
         gender,
+        is_subordinate: isSubordinate,
+        additional_note: additionalNote || null,
+        guest_email: guestEmail || null,
+        send_code_to_email: Boolean(shareToEmail && guestEmail),
         validity_period: customPeriod
           ? {
               start: customPeriod.start ? toBackendUtc(customPeriod.start) : null,
@@ -256,16 +268,24 @@ export default function SetAccessCodeDurationScreen() {
         receiver: 'visitor',
       });
 
-      // PERF-18: navigate as soon as the code exists; persist the guest in the background.
+      // Add Guest already saves on Continue when a list target is chosen.
+      // Keep this path for older deep links that still pass saveGuest=true.
       if (shouldSaveGuest) {
-        void createGuestMutation
-          .mutateAsync({
+        try {
+          await createGuestMutation.mutateAsync({
             resident_id: user_id,
             guest_name: visitorName,
             relationship,
             gender,
-          })
-          .catch(() => {});
+            email: guestEmail || null,
+            is_subordinate: isSubordinate,
+          });
+        } catch (error) {
+          Alert.alert(
+            isSubordinate ? 'Could not save subordinate' : 'Could not save guest',
+            errorMessage(error)?.trim() || 'Your code was created, but saving to the list failed.'
+          );
+        }
       }
 
       const startsAt = customPeriod?.start ?? now;
@@ -274,7 +294,8 @@ export default function SetAccessCodeDurationScreen() {
         startsAt,
         customPeriod?.end ?? parseLogDate(result.valid_until)
       );
-      router.push({
+      // Replace Duration so Back on the invite cannot return to this form.
+      router.replace({
         pathname: '/invite',
         params: {
           code: result.hashed_code,
@@ -282,6 +303,7 @@ export default function SetAccessCodeDurationScreen() {
           address: `${home_address ?? ''}, ${estate_name ?? ''}`.replace(/^,\s*|,\s*$/g, ''),
           timeframe,
           date: formattedDate,
+          email: guestEmail,
           // Back from share: Active Codes on home, or History → Upcoming.
           returnTo: isUpcoming ? 'upcoming' : 'active',
         },
@@ -295,6 +317,7 @@ export default function SetAccessCodeDurationScreen() {
       setGenerating(false);
     }
   }, [
+    additionalNote,
     createGuestMutation,
     durationEnabled,
     endDate,
@@ -303,9 +326,12 @@ export default function SetAccessCodeDurationScreen() {
     estate_name,
     gender,
     generateCodeMutation,
+    guestEmail,
     home_address,
+    isSubordinate,
     relationship,
     requestCodeAccess,
+    shareToEmail,
     shouldSaveGuest,
     startDate,
     startNow,
@@ -461,6 +487,28 @@ export default function SetAccessCodeDurationScreen() {
             </View>
           </Pressable>
         </Expand>
+
+        {/* Align with PlanSwitchRow left edge (card content starts at px-4). */}
+        <Pressable
+          onPress={() => setShareToEmail((prev) => !prev)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: shareToEmail }}
+          className="mt-6 flex-row items-center gap-2.5 self-start px-4 py-1"
+        >
+          <View
+            className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${
+              shareToEmail ? 'bg-primary' : 'bg-transparent'
+            }`}
+          >
+            {shareToEmail ? <MaterialIcons name="check" size={14} color="#F6F7F7" /> : null}
+          </View>
+          <Text
+            className="text-[12px] font-inter-medium leading-[16px] text-primary"
+            style={{ includeFontPadding: false }}
+          >
+            Also Share to Guest Email
+          </Text>
+        </Pressable>
 
         <View className="mt-auto w-full pt-10">
           <PlanNoticeSlot {...codeNoticeProps}>

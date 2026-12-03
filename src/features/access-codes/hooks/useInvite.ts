@@ -30,6 +30,7 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     date,
     timeframe,
     address,
+    email: emailParam,
     from,
     returnTo: returnToParam,
   } = useLocalSearchParams<{
@@ -38,6 +39,7 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     date?: string | string[];
     timeframe?: string | string[];
     address?: string | string[];
+    email?: string | string[];
     from?: string | string[];
     returnTo?: string | string[];
   }>();
@@ -46,6 +48,8 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
 
   const code = normalizeInviteCode(codeParam);
   const fromScreen = Array.isArray(from) ? from[0] : from;
+  const emailRaw = Array.isArray(emailParam) ? emailParam[0] : emailParam;
+  const email = emailRaw?.trim() || '';
   const returnToRaw = Array.isArray(returnToParam) ? returnToParam[0] : returnToParam;
   const returnTo = returnToRaw === 'upcoming' || returnToRaw === 'active' ? returnToRaw : undefined;
 
@@ -68,6 +72,7 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     date,
     timeframe,
     address,
+    email,
     /** Code as it arrived in the route (web shows it as-is). */
     codeParam,
     /** Code without whitespace (mobile). */

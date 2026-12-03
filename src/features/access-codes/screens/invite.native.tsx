@@ -1,8 +1,9 @@
 import { useGoBack } from '@/src/shared/hooks/useGoBack';
-import { View, Text, Share, Alert, Image, Pressable, ScrollView } from 'react-native';
+import { View, Text, Share, Alert, Image, Pressable, ScrollView, BackHandler } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Stack, router } from 'expo-router';
+import { Stack, router, useNavigation } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import Back from '@/src/shared/components/navigation/Back';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import icons from '@/src/shared/constants/icons';
@@ -11,6 +12,8 @@ import BrandedQRCode from '@/src/shared/components/BrandedQRCode';
 import { CopiedToast } from '@/src/shared/components/feedback/CopiedToast';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useInvite } from '@/src/features/access-codes/hooks/useInvite';
+import { useSendCodeToEmail } from '@/src/features/access-codes/hooks/codes';
+import { getErrorMessage } from '@/src/shared/utils/helpers';
 
 function DetailRow({
   label,
@@ -37,12 +40,15 @@ function DetailRow({
 
 export default function InvitePage() {
   const goBack = useGoBack();
+  const navigation = useNavigation();
+  const leavingRef = useRef(false);
   const {
     name,
     code,
     date,
     timeframe,
     address,
+    email,
     fromScreen,
     returnTo,
     cancelText,
@@ -59,6 +65,9 @@ export default function InvitePage() {
   const [showCopiedToast, setShowCopiedToast] = useState(false);
   const copiedToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  const sendCodeToEmail = useSendCodeToEmail();
+  /** Opened from Home code card — normal stack back is fine. Create flow must exit the form stack. */
+  const isCreateFlow = fromScreen !== 'home';
 
   useEffect(() => {
     return () => {
@@ -66,12 +75,23 @@ export default function InvitePage() {
     };
   }, []);
 
-  /** Active codes → home; scheduled → History Upcoming; home share sheet → stack back. */
-  const leaveInvite = () => {
-    if (fromScreen === 'home' && router.canGoBack()) {
-      goBack();
+  /**
+   * After generating a code, leave the Add Guest / Duration stack entirely.
+   * Back / swipe / Android hardware back must not reopen those screens.
+   */
+  const leaveInvite = useCallback(() => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+
+    if (!isCreateFlow) {
+      if (router.canGoBack()) {
+        goBack();
+        return;
+      }
+      router.replace('/user');
       return;
     }
+
     if (returnTo === 'upcoming') {
       router.replace({
         pathname: '/user/history',
@@ -79,8 +99,33 @@ export default function InvitePage() {
       });
       return;
     }
+
     router.replace('/user');
-  };
+  }, [goBack, isCreateFlow, returnTo]);
+
+  // iOS swipe-back and Android system back would otherwise pop to Set Duration / Add Guest.
+  useEffect(() => {
+    if (!isCreateFlow) return;
+
+    const unsub = navigation.addListener(
+      'beforeRemove' as never,
+      (e: { preventDefault: () => void }) => {
+        if (leavingRef.current) return;
+        e.preventDefault();
+        leaveInvite();
+      }
+    );
+
+    const hardware = BackHandler.addEventListener('hardwareBackPress', () => {
+      leaveInvite();
+      return true;
+    });
+
+    return () => {
+      unsub();
+      hardware.remove();
+    };
+  }, [isCreateFlow, leaveInvite, navigation]);
 
   const copyToClipboard = useCallback(async () => {
     if (!code) return;
@@ -98,6 +143,20 @@ export default function InvitePage() {
     }
   };
 
+  const handleEmailCode = async () => {
+    if (!code || !email) return;
+    try {
+      await sendCodeToEmail.mutateAsync({ code, email });
+      Alert.alert('Sent', 'The access code was emailed to the guest.');
+    } catch (error) {
+      Alert.alert(
+        'Could not email code',
+        getErrorMessage(error)?.trim() ||
+          'This code may have already been emailed the maximum of 3 times.'
+      );
+    }
+  };
+
   return (
     <SafeAreaView
       style={[sharedStyles.container, sharedStyles.modalContainer, { backgroundColor: '#F6F7F7' }]}
@@ -107,12 +166,29 @@ export default function InvitePage() {
         options={{
           headerShown: false,
           headerShadowVisible: false,
+          // Create flow: no swipe back into Duration / Add Guest.
+          gestureEnabled: !isCreateFlow,
         }}
       />
 
       <CopiedToast visible={showCopiedToast} />
 
-      <Back type="short-arrow" onPress={leaveInvite} />
+      <View className="flex-row items-center justify-between pr-4">
+        <Back type="short-arrow" onPress={leaveInvite} />
+        {email ? (
+          <Pressable
+            onPress={() => void handleEmailCode()}
+            disabled={sendCodeToEmail.isPending}
+            accessibilityRole="button"
+            accessibilityLabel="Send code to guest email"
+            className="h-10 w-10 items-center justify-center"
+          >
+            <Feather name="mail" size={22} color="#113E55" />
+          </Pressable>
+        ) : (
+          <View className="h-10 w-10" />
+        )}
+      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -144,9 +220,10 @@ export default function InvitePage() {
 
         <View className="mt-[17.5px] gap-1.5">
           <DetailRow label="Name" value={name as string} />
-          <DetailRow label="Address" value={address as string} truncate />
+          <DetailRow label="Destination" value={address as string} truncate />
           <DetailRow label="Date" value={date as string} />
-          <DetailRow label="Time" value={timeframe as string} />
+          <DetailRow label="Duration" value={timeframe as string} />
+          {email ? <DetailRow label="Email" value={email} /> : null}
           <DetailRow label="Access Code" value={code.toUpperCase()} />
         </View>
 

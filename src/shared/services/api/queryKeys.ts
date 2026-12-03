@@ -2,9 +2,16 @@
 export const queryKeys = {
   guests: {
     all: ['guests'] as const,
-    list: (page = 1, limit = 6) => ['guests', 'list', page, limit] as const,
-    infinite: (limit: number) => ['guests', 'infinite', limit] as const,
+    list: (page = 1, limit = 6, filters?: unknown) =>
+      ['guests', 'list', page, limit, filters] as const,
+    infinite: (limit: number, filters?: unknown) => ['guests', 'infinite', limit, filters] as const,
     detail: (id: string) => ['guests', 'detail', id] as const,
+  },
+  estateAdmins: {
+    all: ['estate-admins'] as const,
+    list: (page: number, limit: number) => ['estate-admins', 'list', page, limit] as const,
+    infinite: (limit: number) => ['estate-admins', 'infinite', limit] as const,
+    photo: (adminId: string) => ['estate-admins', 'photo', adminId] as const,
   },
   auth: {
     verifyEmailActivationToken: (token: string) =>

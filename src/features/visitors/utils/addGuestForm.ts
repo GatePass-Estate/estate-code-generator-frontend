@@ -16,6 +16,17 @@ export const RELATIONSHIP_OPTIONS: { label: string; value: Exclude<RelationshipT
   { label: 'Other', value: 'other' },
 ];
 
+/** Which list the checkbox will save into when checked. */
+export type GuestListKind = 'guest' | 'subordinate';
+
+export const LIST_KIND_OPTIONS: { label: string; value: GuestListKind }[] = [
+  { label: 'guest list', value: 'guest' },
+  { label: 'subordinate list', value: 'subordinate' },
+];
+
+/** @deprecated Prefer addToList + listKind. Kept for route prefills. */
+export type GuestSaveTarget = 'none' | 'guest' | 'subordinate';
+
 export type AddGuestForm = {
   name: string;
   gender: GenderType;
@@ -46,4 +57,8 @@ export function addGuestFormError(form: AddGuestForm, platform: 'native' | 'web'
 
 export function optionLabel<T>(options: { label: string; value: T }[], value: T | null) {
   return options.find((option) => option.value === value)?.label;
+}
+
+export function saveButtonLabel(listKind: GuestListKind): string {
+  return listKind === 'subordinate' ? 'Save subordinate' : 'Save guest';
 }
