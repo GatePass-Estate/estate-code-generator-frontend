@@ -21,7 +21,7 @@ import { FontAwesome, AntDesign } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/src/shared/components/Button';
 import { useAuth } from '@/src/features/auth/hooks/useAuthContext';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useRouter, useLocalSearchParams } from 'expo-router';
 import { fetchMe, loginBiometric, loginUser } from '@/src/features/auth';
 import { User } from '@/src/features/users/types/user';
 import { applySession } from '@/src/features/auth/services/authRefresh';
@@ -56,6 +56,7 @@ export default function Login() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const togglingPassword = useRef(false);
+  const returningFromTwoFactor = useRef(false);
   const searchParams = useLocalSearchParams();
 
   const [estate, setEstate] = useState<SelectedInstitution | null>(null);
@@ -73,6 +74,15 @@ export default function Login() {
   const { runPostSignIn, biometricPromptModal } = useBiometricSignInPrompt();
 
   const isLargeScreen = width > getWidthBreakpoint();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (returningFromTwoFactor.current) {
+        returningFromTwoFactor.current = false;
+        setIsLoading(false);
+      }
+    }, [])
+  );
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => {
@@ -227,7 +237,8 @@ export default function Login() {
         await setLastLoginInstitution(estate ?? null);
         await AsyncStorage.setItem('gatepass-last-email', emailValue);
         setPendingTwoFactorToken(result.two_fa_token);
-        // Keep loading until this screen unmounts — clearing it first flashes Continue.
+        // Keep the loader during the transition; reset it if the challenge is cancelled.
+        returningFromTwoFactor.current = true;
         router.push('/auth/two-factor');
         return;
       }

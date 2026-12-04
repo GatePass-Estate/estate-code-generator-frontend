@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   BackHandler,
-  Image,
   Platform,
   RefreshControl,
   SectionList,
@@ -14,17 +13,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import ActionConfirmModal from '@/src/shared/components/feedback/ActionConfirmModal';
+import IncidentReportCard from '@/src/features/ai/components/incidents/report/IncidentReportCard';
 import IncidentReportCategoryScreen from '@/src/features/ai/components/incidents/report/IncidentReportCategoryScreen';
-import icons from '@/src/shared/constants/icons';
 import {
   useClearReadIncidentReports,
   useManagedIncidentReports,
 } from '@/src/features/ai/hooks/operations';
 import type { IncidentReport } from '@/src/features/ai/services/incidentManagement';
-import {
-  incidentReportSentLabel,
-  incidentReportTitle,
-} from '@/src/features/ai/utils/incidentReportLabel';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { useUserStore } from '@/src/store/userStore';
 import {
@@ -46,32 +41,6 @@ const REPORT_CARD_GAP = 1;
 
 function ReportCardSeparator() {
   return <View style={{ height: REPORT_CARD_GAP }} />;
-}
-
-function ReportCard({ report, onPress }: { report: IncidentReport; onPress: () => void }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      accessibilityRole="button"
-      className="h-[67px] flex-row items-center justify-between rounded-[16px] border-[0.4px] border-accent px-4"
-    >
-      <View className="min-w-0 flex-1 pr-3">
-        <Text
-          numberOfLines={1}
-          className="text-[14px] leading-[17px] text-[#0A1F29] font-inter-light"
-        >
-          {incidentReportTitle(report)}
-        </Text>
-        <Text
-          numberOfLines={1}
-          className="mt-[4px] text-caption leading-[14px] text-[#878686] font-inter-regular"
-        >
-          {incidentReportSentLabel(report.created_at)}
-        </Text>
-      </View>
-      <Image source={icons.slideUp} style={{ width: 16, height: 16 }} resizeMode="contain" />
-    </TouchableOpacity>
-  );
 }
 
 export default function ReportTabScreen() {
@@ -258,7 +227,7 @@ export default function ReportTabScreen() {
         }
         renderItem={({ item, section }) => (
           <View className={section.key === 'read' ? 'ml-[10px] mr-[8px]' : 'mx-[9px]'}>
-            <ReportCard
+            <IncidentReportCard
               report={item}
               onPress={() =>
                 router.push({

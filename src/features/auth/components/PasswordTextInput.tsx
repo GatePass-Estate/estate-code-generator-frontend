@@ -17,9 +17,6 @@ export default function PasswordTextInput({
 }: PasswordTextInputProps) {
   return (
     <AppTextInput
-      // Remount when visibility flips. Updating `secureTextEntry` in place makes iOS
-      // apply that change to every password field on the screen.
-      key={visible ? 'visible' : 'hidden'}
       textContentType="password"
       autoComplete="password"
       autoCorrect={false}

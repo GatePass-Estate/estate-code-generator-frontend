@@ -79,9 +79,14 @@ export default function KycSettingsScreen() {
         className="mt-4 font-inter-light text-[14px] text-[#0A1F29]"
         style={{ textAlign: 'justify' }}
       >
-        {
-          'When enabled, all community users must upload and have their government-issued ID verified before they can access the app.\nTurning this off allows users to use the app without completing identity verification.'
-        }
+        When enabled, all community users must upload and have their government-issued ID verified
+        before they can access the app.
+      </Text>
+      <Text
+        className="mt-2 font-inter-light text-[14px] text-[#0A1F29]"
+        style={{ textAlign: 'justify' }}
+      >
+        Turning this off allows users to use the app without completing identity verification.
       </Text>
 
       <View className="flex-1">

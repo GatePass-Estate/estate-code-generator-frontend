@@ -1306,21 +1306,29 @@ export function IncidentSecurityFilledIcon({ color = '#113E55', size = 24 }: Inc
   );
 }
 
-export function IncidentAccessControlOutlineIcon({
+export function IncidentUnauthorizedAccessOutlineIcon({
   color = '#113E55',
   size = 24,
 }: IncidentIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {/* Figma draws this as a 1.8 stroke clipped to the shield (an inside stroke), not a fill. */}
+      <Defs>
+        <ClipPath id="incidentShieldOutlineClip">
+          <Path d="M12 12H19C18.47 16.11 15.72 19.78 12 20.92V12ZM12 12H5V6.3L12 3.19M12 1L3 5V11C3 16.55 6.84 21.73 12 23C17.16 21.73 21 16.55 21 11V5L12 1Z" />
+        </ClipPath>
+      </Defs>
       <Path
         d="M12 12H19C18.47 16.11 15.72 19.78 12 20.92V12ZM12 12H5V6.3L12 3.19M12 1L3 5V11C3 16.55 6.84 21.73 12 23C17.16 21.73 21 16.55 21 11V5L12 1Z"
-        fill={color}
+        stroke={color}
+        strokeWidth={1.8}
+        clipPath="url(#incidentShieldOutlineClip)"
       />
     </Svg>
   );
 }
 
-export function IncidentAccessControlFilledIcon({
+export function IncidentUnauthorizedAccessFilledIcon({
   color = '#113E55',
   size = 24,
 }: IncidentIconProps) {
@@ -1550,7 +1558,7 @@ export function IncidentDisputeFilledIcon({ color = '#113E55', size = 24 }: Inci
   );
 }
 
-export function IncidentUnauthorizedAccessOutlineIcon({
+export function IncidentAccessControlOutlineIcon({
   color = '#113E55',
   size = 24,
 }: IncidentIconProps) {
@@ -1574,7 +1582,7 @@ export function IncidentUnauthorizedAccessOutlineIcon({
   );
 }
 
-export function IncidentUnauthorizedAccessFilledIcon({
+export function IncidentAccessControlFilledIcon({
   color = '#113E55',
   size = 24,
 }: IncidentIconProps) {
@@ -1592,44 +1600,30 @@ export function IncidentUnauthorizedAccessFilledIcon({
   );
 }
 
+// "Other" = Figma `uix:hazard-exclamation` (8736:22792 / 8736:22795), re-centred on a 24 grid.
 export function IncidentOtherOutlineIcon({ color = '#113E55', size = 24 }: IncidentIconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <G transform="translate(7, 11)">
-        <Path
-          d="M0.994318 1.98366C0.722538 1.98366 0.488873 1.88755 0.293324 1.69531C0.0977746 1.49976 0 1.26444 0 0.989347C0 0.717566 0.0977746 0.485559 0.293324 0.293324C0.488873 0.0977746 0.722538 0 0.994318 0C1.2661 0 1.49976 0.0977746 1.69531 0.293324C1.89086 0.485559 1.98864 0.717566 1.98864 0.989347C1.98864 1.17164 1.94224 1.33902 1.84943 1.49148C1.75994 1.64063 1.64062 1.75994 1.49148 1.84943C1.34233 1.93892 1.17661 1.98366 0.994318 1.98366Z"
-          fill={color}
-        />
-        <Path
-          d="M4.95916 1.98366C4.68738 1.98366 4.45372 1.88755 4.25817 1.69531C4.06262 1.49976 3.96484 1.26444 3.96484 0.989347C3.96484 0.717566 4.06262 0.485559 4.25817 0.293324C4.45372 0.0977746 4.68738 0 4.95916 0C5.23094 0 5.46461 0.0977746 5.66016 0.293324C5.85571 0.485559 5.95348 0.717566 5.95348 0.989347C5.95348 1.17164 5.90708 1.33902 5.81428 1.49148C5.72479 1.64063 5.60547 1.75994 5.45632 1.84943C5.30717 1.93892 5.14145 1.98366 4.95916 1.98366Z"
-          fill={color}
-        />
-        <Path
-          d="M8.92401 1.98366C8.65223 1.98366 8.41856 1.88755 8.22301 1.69531C8.02746 1.49976 7.92969 1.26444 7.92969 0.989347C7.92969 0.717566 8.02746 0.485559 8.22301 0.293324C8.41856 0.0977746 8.65223 0 8.92401 0C9.19579 0 9.42945 0.0977746 9.625 0.293324C9.82055 0.485559 9.91832 0.717566 9.91832 0.989347C9.91832 1.17164 9.87192 1.33902 9.77912 1.49148C9.68963 1.64063 9.57031 1.75994 9.42116 1.84943C9.27202 1.93892 9.1063 1.98366 8.92401 1.98366Z"
-          fill={color}
-        />
-      </G>
+    <Svg width={size} height={size} viewBox="3 3 24 24" fill="none">
+      <Path
+        d="M15 9.47128V15.9215M15 20.2216H15.0123M19.5606 7.88883L22.1112 10.4394C23.3206 11.649 24 13.2895 24 15C24 16.7105 23.3206 18.351 22.1112 19.5606L19.5606 22.1112C18.351 23.3206 16.7105 24 15 24C13.2895 24 11.649 23.3206 10.4394 22.1112L7.88883 19.5606C6.67942 18.351 6 16.7105 6 15C6 13.2895 6.67942 11.649 7.88883 10.4394L10.4394 7.88883C11.649 6.67942 13.2895 6 15 6C16.7105 6 18.351 6.67942 19.5606 7.88883Z"
+        stroke={color}
+        strokeWidth={1.3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
 
+/** Filled octagon with the exclamation cut out, so the surface behind shows through it. */
 export function IncidentOtherFilledIcon({ color = '#113E55', size = 24 }: IncidentIconProps) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <G transform="translate(7, 11)">
-        <Path
-          d="M0.994318 1.98366C0.722538 1.98366 0.488873 1.88755 0.293324 1.69531C0.0977746 1.49976 0 1.26444 0 0.989347C0 0.717566 0.0977746 0.485559 0.293324 0.293324C0.488873 0.0977746 0.722538 0 0.994318 0C1.2661 0 1.49976 0.0977746 1.69531 0.293324C1.89086 0.485559 1.98864 0.717566 1.98864 0.989347C1.98864 1.17164 1.94224 1.33902 1.84943 1.49148C1.75994 1.64063 1.64062 1.75994 1.49148 1.84943C1.34233 1.93892 1.17661 1.98366 0.994318 1.98366Z"
-          fill={color}
-        />
-        <Path
-          d="M4.95916 1.98366C4.68738 1.98366 4.45372 1.88755 4.25817 1.69531C4.06262 1.49976 3.96484 1.26444 3.96484 0.989347C3.96484 0.717566 4.06262 0.485559 4.25817 0.293324C4.45372 0.0977746 4.68738 0 4.95916 0C5.23094 0 5.46461 0.0977746 5.66016 0.293324C5.85571 0.485559 5.95348 0.717566 5.95348 0.989347C5.95348 1.17164 5.90708 1.33902 5.81428 1.49148C5.72479 1.64063 5.60547 1.75994 5.45632 1.84943C5.30717 1.93892 5.14145 1.98366 4.95916 1.98366Z"
-          fill={color}
-        />
-        <Path
-          d="M8.92401 1.98366C8.65223 1.98366 8.41856 1.88755 8.22301 1.69531C8.02746 1.49976 7.92969 1.26444 7.92969 0.989347C7.92969 0.717566 8.02746 0.485559 8.22301 0.293324C8.41856 0.0977746 8.65223 0 8.92401 0C9.19579 0 9.42945 0.0977746 9.625 0.293324C9.82055 0.485559 9.91832 0.717566 9.91832 0.989347C9.91832 1.17164 9.87192 1.33902 9.77912 1.49148C9.68963 1.64063 9.57031 1.75994 9.42116 1.84943C9.27202 1.93892 9.1063 1.98366 8.92401 1.98366Z"
-          fill={color}
-        />
-      </G>
+    <Svg width={size} height={size} viewBox="3 3 24 24" fill="none">
+      <Path
+        d="M22.1112 10.4394L19.5606 7.88883C18.351 6.67942 16.7105 6 15 6C13.2895 6 11.649 6.67942 10.4394 7.88883L7.88883 10.4394C6.67942 11.649 6 13.2895 6 15C6 16.7105 6.67942 18.351 7.88883 19.5606L10.4394 22.1112C11.649 23.3206 13.2895 24 15 24C16.7105 24 18.351 23.3206 19.5606 22.1112L22.1112 19.5606C23.3206 18.351 24 16.7105 24 15C24 13.2895 23.3206 11.649 22.1112 10.4394Z M14.35 9.47128A0.65 0.65 0 0 1 15.65 9.47128V15.9215A0.65 0.65 0 0 1 14.35 15.9215Z M14.2 20.2216A0.8 0.8 0 1 0 15.8 20.2216A0.8 0.8 0 1 0 14.2 20.2216Z"
+        fill={color}
+        fillRule="evenodd"
+      />
     </Svg>
   );
 }
