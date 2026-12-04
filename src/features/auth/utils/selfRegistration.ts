@@ -13,9 +13,25 @@ export function toRegistrationLinkInfo(
 ): RegistrationLinkInfo {
   return {
     estateName: response.estate_name?.trim() ?? '',
-    city: (response.city || response.lga || fallbackCity || '').trim(),
-    state: (response.state || '').trim(),
-    postalCode: (response.postal_code || '').trim(),
+    city: (response.estate_city || response.city || response.lga || fallbackCity || '').trim(),
+    state: (response.estate_state || response.state || '').trim(),
+    postalCode: (response.estate_postal_code || response.postal_code || '').trim(),
+  };
+}
+
+/**
+ * Fills any blank estate location field from another source (the public estate search). Values
+ * the link already sent are kept.
+ */
+export function fillEstateLocation(
+  info: RegistrationLinkInfo,
+  fallback: Partial<Omit<RegistrationLinkInfo, 'estateName'>>
+): RegistrationLinkInfo {
+  return {
+    ...info,
+    city: info.city || (fallback.city ?? '').trim(),
+    state: info.state || (fallback.state ?? '').trim(),
+    postalCode: info.postalCode || (fallback.postalCode ?? '').trim(),
   };
 }
 

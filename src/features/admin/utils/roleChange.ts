@@ -1,8 +1,17 @@
 import type { UserRolesType } from '@/src/shared/types/general';
 import type { DocumentMetadataItem } from '@/src/features/profile/types/userDocuments';
+import { isKycEnforced } from '@/src/features/auth/utils/kycRequirement';
 
 export const PROMOTE_REQUIRES_APPROVED_ID_MESSAGE =
   'User must have an approved ID before they can be made an admin.';
+
+/**
+ * Whether promoting a resident to admin needs an approved ID. Promote is only offered for
+ * residents, and only while the estate's `require_kyc` setting is on.
+ */
+export function promotionNeedsApprovedId(requireKyc: boolean | undefined): boolean {
+  return isKycEnforced('resident', requireKyc);
+}
 
 /** Only the primary admin can make a resident an admin, or an admin a resident. */
 export function canChangeAdminRole(
