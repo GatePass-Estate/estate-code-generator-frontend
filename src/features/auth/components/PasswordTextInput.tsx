@@ -17,15 +17,15 @@ export default function PasswordTextInput({
 }: PasswordTextInputProps) {
   return (
     <AppTextInput
+      textContentType="password"
+      autoComplete="password"
+      autoCorrect={false}
+      autoCapitalize="none"
+      spellCheck={false}
       {...props}
       value={value}
       onChangeText={onChangeText}
       secureTextEntry={!visible}
-      autoCorrect={false}
-      autoCapitalize="none"
-      spellCheck={false}
-      textContentType="password"
-      autoComplete="password"
     />
   );
 }

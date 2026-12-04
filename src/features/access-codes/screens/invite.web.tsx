@@ -159,7 +159,7 @@ export default function ShareInvitePage() {
                 <p className="input-label-web text-base">Name :</p>
                 <p className="share-detail-style">{visitor_fullname}</p>
 
-                <p className="input-label-web text-base">Address :</p>
+                <p className="input-label-web text-base">Destination :</p>
                 <p className="share-detail-style">{address}</p>
 
                 <p className="input-label-web text-base">Date :</p>

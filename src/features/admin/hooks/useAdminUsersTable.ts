@@ -5,6 +5,7 @@ import { queryKeys } from '@/src/shared/services/api/queryKeys';
 import { logger } from '@/src/shared/utils/logger';
 import { useUserStore } from '@/src/store/userStore';
 import { useAuthStore } from '@/src/features/auth/store/authStore';
+import { fetchEstateRequireKyc } from '@/src/features/auth/hooks/useEstateRequireKyc';
 import {
   deactivateUser,
   deleteUser,
@@ -21,6 +22,7 @@ import { useFocusedRefetchInterval } from '@/src/features/admin/hooks/useFocused
 import {
   hasApprovedIdDocument,
   PROMOTE_REQUIRES_APPROVED_ID_MESSAGE,
+  promotionNeedsApprovedId,
 } from '@/src/features/admin/utils/roleChange';
 import {
   adminActionHeading,
@@ -64,9 +66,11 @@ class AdminActionBlockedError extends Error {}
  */
 async function runAdminUserAction(action: AdminUserAction, userId: string): Promise<void> {
   if (action === 'promote') {
-    const { documents } = await getUserDocuments(userId, 'id_card', ['active']);
-    if (!hasApprovedIdDocument(documents)) {
-      throw new AdminActionBlockedError(PROMOTE_REQUIRES_APPROVED_ID_MESSAGE);
+    if (promotionNeedsApprovedId(await fetchEstateRequireKyc())) {
+      const { documents } = await getUserDocuments(userId, 'id_card', ['active']);
+      if (!hasApprovedIdDocument(documents)) {
+        throw new AdminActionBlockedError(PROMOTE_REQUIRES_APPROVED_ID_MESSAGE);
+      }
     }
     await promoteToAdmin(userId);
   } else if (action === 'demote') {

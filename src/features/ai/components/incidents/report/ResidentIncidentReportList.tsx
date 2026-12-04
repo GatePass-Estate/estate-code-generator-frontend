@@ -1,30 +1,17 @@
 import { useGoBack } from '@/src/shared/hooks/useGoBack';
 import { useCallback, useState } from 'react';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  BackHandler,
-  Image,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { BackHandler, Platform, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
-import icons from '@/src/shared/constants/icons';
+import IncidentReportCard from '@/src/features/ai/components/incidents/report/IncidentReportCard';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { useManagedIncidentReports } from '@/src/features/ai/hooks/operations';
 import {
   leaveIncidentReport,
   parseIncidentReportReturnTo,
 } from '@/src/features/ai/utils/incidentReportNavigation';
-import {
-  incidentReportSentLabel,
-  incidentReportTitle,
-} from '@/src/features/ai/utils/incidentReportLabel';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
 import { sharedStyles, TAB_BAR_FAB_OVERHANG } from '@/src/shared/theme/styles';
 
@@ -136,37 +123,16 @@ export default function ResidentIncidentReportList({
             </Text>
           ) : null}
           {reports.map((report) => (
-            <TouchableOpacity
+            <IncidentReportCard
               key={report.id}
-              accessibilityRole="button"
+              report={report}
               onPress={() =>
                 router.push({
                   pathname: detailPath,
                   params: { id: report.id, returnTo },
                 })
               }
-              className="h-[67px] flex-row items-center justify-between rounded-[16px] border-[0.4px] border-accent px-4"
-            >
-              <View className="min-w-0 flex-1 pr-3">
-                <Text
-                  numberOfLines={1}
-                  className="text-[14px] leading-[17px] text-[#0A1F29] font-inter-light"
-                >
-                  {incidentReportTitle(report)}
-                </Text>
-                <Text
-                  numberOfLines={1}
-                  className="mt-[4px] text-caption leading-[14px] text-[#878686] font-inter-regular"
-                >
-                  {incidentReportSentLabel(report.created_at)}
-                </Text>
-              </View>
-              <Image
-                source={icons.slideUp}
-                style={{ width: 16, height: 16 }}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
+            />
           ))}
         </View>
       </ScrollView>

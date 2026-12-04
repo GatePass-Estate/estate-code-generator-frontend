@@ -8,6 +8,7 @@ import {
   getAllCodes,
   getMyCode,
   getUpcomingCodes,
+  sendCodeToEmail,
   validateCode,
 } from '@/src/features/access-codes/services/codes';
 import { queryKeys } from '@/src/shared/services/api/queryKeys';
@@ -74,6 +75,13 @@ export function useGenerateCode() {
       input: Parameters<typeof generateCode>[0] & { receiver?: 'visitor' | 'resident' }
     ) => generateCode(input, input.receiver ?? 'visitor'),
     onSuccess: refreshCodes,
+  });
+}
+
+export function useSendCodeToEmail() {
+  return useMutation({
+    mutationFn: ({ code, email }: { code: string; email?: string | null }) =>
+      sendCodeToEmail(code, email),
   });
 }
 

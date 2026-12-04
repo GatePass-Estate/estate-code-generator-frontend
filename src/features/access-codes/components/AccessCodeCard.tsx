@@ -95,7 +95,7 @@ const CodeCard = ({
             <span className="web-access-code-details-content">{details?.name}</span>
           </div>
           <div className="web-access-code-details">
-            <span className="web-access-code-details-heading">Address:</span>
+            <span className="web-access-code-details-heading">Destination:</span>
             <span className="web-access-code-details-content">{details?.address}</span>
           </div>
           <div className="web-access-code-details">

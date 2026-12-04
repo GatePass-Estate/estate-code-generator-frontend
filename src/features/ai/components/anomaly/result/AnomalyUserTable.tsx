@@ -5,7 +5,11 @@ import { router } from 'expo-router';
 import { MaterialIcons, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import UpAndDownSvg from '@/src/assets/icons/upanddown.svg';
 import TableEmptyState from '@/src/features/ai/components/shared/TableEmptyState';
-import { AnomalyPredictionRow } from '@/src/features/ai/utils/anomalyShapes';
+import {
+  AnomalyPredictionRow,
+  formatAnomalyUserTypeLabel,
+  readAnomalySubordinateFlag,
+} from '@/src/features/ai/utils/anomalyShapes';
 
 export function AnomalyUserTable({
   predictions,
@@ -176,11 +180,13 @@ export function AnomalyUserTable({
                     onPress={() => {
                       const idToUse = row.prediction_id || row.id || row.user_id;
                       if (!idToUse) return;
+                      const isSubordinate = readAnomalySubordinateFlag(row);
                       router.push({
                         pathname: `/(protected)/(shared-screens)/ai-store/anomaly-detection/user/${idToUse}`,
                         params: {
                           gender: row.gender || '',
-                          user_type: row.user_type || row.role || '',
+                          user_type: formatAnomalyUserTypeLabel(row),
+                          is_subordinate: isSubordinate ? 'true' : 'false',
                           display_name: row.display_name || row.name || '',
                           date_from: startDate ? startDate.toISOString() : '',
                           date_to: endDate ? endDate.toISOString() : '',
@@ -223,9 +229,7 @@ export function AnomalyUserTable({
                           textTransform: 'capitalize',
                         }}
                       >
-                        {(row.user_type || row.role || 'Guest').toLowerCase() === 'visitor'
-                          ? 'Guest'
-                          : row.user_type || row.role || 'Guest'}
+                        {formatAnomalyUserTypeLabel(row)}
                       </Text>
                     </View>
                     <View style={{ width: 90, alignItems: 'center' }}>

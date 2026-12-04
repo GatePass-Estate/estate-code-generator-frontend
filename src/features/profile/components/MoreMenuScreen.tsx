@@ -37,6 +37,7 @@ import * as StoreReview from 'expo-store-review';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import {
   AccountSecurityIcon,
+  CommunityAdminIcon,
   DeleteAccountIcon,
   IncidentReportIcon,
   LinkedDevicesIcon,
@@ -47,6 +48,7 @@ import {
   RateUsIcon,
   RatingsFeedbackIcon,
   SendFeedbackIcon,
+  SubordinateIcon,
   TermsOfServiceIcon,
 } from '@/src/assets/svgs';
 import { MoreMenuRow, SectionTitle } from '@/src/features/profile/components/MoreMenuRow';
@@ -309,6 +311,16 @@ export default function MoreMenuScreen({
                 icon={<MyProfileIcon color={iconColor} />}
                 label="My Profile"
                 onPress={() => router.push('/profile')}
+              />
+              <MoreMenuRow
+                icon={<SubordinateIcon color={iconColor} />}
+                label="Subordinates"
+                onPress={() => router.push('/subordinates')}
+              />
+              <MoreMenuRow
+                icon={<CommunityAdminIcon color={iconColor} />}
+                label="Community Admins"
+                onPress={() => router.push('/community-admins')}
               />
               <MoreMenuRow
                 icon={<AccountSecurityIcon color={iconColor} />}

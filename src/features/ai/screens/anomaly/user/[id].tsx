@@ -28,16 +28,19 @@ import {
   anomalyHistoryRecords,
   anomalyHistoryTotal,
   buildCaseGauges,
+  formatAnomalyUserTypeLabel,
   unwrapAnomalyPayload,
   type AnomalyDemographicView,
   type AnomalyHistoryView,
   type AnomalyResultsView,
   type AnomalySummaryView,
 } from '@/src/features/ai/utils/anomalyShapes';
+import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
 
 export default function AnomalyDetectionUserDetailsScreen() {
   const goBack = useGoBack();
-  const { id, gender, user_type, display_name, date_from, date_to } = useLocalSearchParams();
+  const { id, gender, user_type, display_name, date_from, date_to, is_subordinate } =
+    useLocalSearchParams();
   const estateId = useUserStore((state) => state.estate_id) || '';
   const [aiState, setAiState] = useState<'idle' | 'loading' | 'loaded' | 'forbidden' | 'error'>(
     'idle'
@@ -105,10 +108,19 @@ export default function AnomalyDetectionUserDetailsScreen() {
   const rawSummaryData = localSummaryData || summaryData;
   const currentSummaryData = unwrapAnomalyPayload(rawSummaryData as AnomalySummaryView | undefined);
 
-  const userTypeStr =
-    typeof user_type === 'string' && user_type
-      ? user_type
-      : demographic?.user_type || demographic.role || 'Guest';
+  const paramSubordinate = Array.isArray(is_subordinate) ? is_subordinate[0] : is_subordinate;
+  const userTypeStr = formatAnomalyUserTypeLabel({
+    user_type: typeof user_type === 'string' ? user_type : undefined,
+    role: demographic?.role,
+    is_subordinate:
+      coerceSubordinateFlag(paramSubordinate) ||
+      coerceSubordinateFlag(
+        (demographic as Record<string, unknown> | undefined)?.is_subordinate ??
+          (demographic as Record<string, unknown> | undefined)?.isSubordinate ??
+          (demographic as Record<string, unknown> | undefined)?.subordinate
+      ) ||
+      undefined,
+  });
   const genderStr = typeof gender === 'string' && gender ? gender : demographic.gender || '';
 
   const demo = {
@@ -120,9 +132,12 @@ export default function AnomalyDetectionUserDetailsScreen() {
     gender: genderStr,
   };
 
-  const isGuest = userTypeStr.toLowerCase() === 'guest' || userTypeStr.toLowerCase() === 'visitor';
+  const isGuestLike =
+    userTypeStr.toLowerCase() === 'guest' ||
+    userTypeStr.toLowerCase() === 'visitor' ||
+    userTypeStr.toLowerCase() === 'subordinate';
   const isFemale = genderStr.toLowerCase().startsWith('f');
-  const accentColor = isGuest ? '#113E55' : '#F46036';
+  const accentColor = isGuestLike ? '#113E55' : '#F46036';
 
   const historyRecords = useMemo(() => anomalyHistoryRecords(historyData), [historyData]);
 
@@ -244,7 +259,7 @@ export default function AnomalyDetectionUserDetailsScreen() {
           accentColor={accentColor}
           pulseAnim={pulseAnim}
           isFetchingPicture={isFetchingPicture}
-          isGuest={isGuest}
+          isGuest={isGuestLike}
           isFemale={isFemale}
           profilePicUri={profilePicUri}
         />

@@ -6,6 +6,8 @@ import { cn } from '@/src/shared/utils/cn';
 /** Default space between the back control and the title. */
 export const BACK_TO_TITLE_GAP = 12;
 export const BACK_TO_TITLE_GAP_CLASS = 'mt-3';
+/** Back icon to page title on the Admin Tools screens (Figma: 19px). */
+export const PAGE_BACK_TO_TITLE_GAP_CLASS = 'mt-[19px]';
 
 type ScreenHeaderProps = {
   title: string;

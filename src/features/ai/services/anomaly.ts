@@ -68,6 +68,8 @@ export interface AnomalyPrediction {
   created_at: string;
   prediction_type: string;
   user_type: string;
+  /** When true, visitor/guest predictions should label as Subordinate. */
+  is_subordinate?: boolean;
   gender: string;
   display_name: string;
   final_score: number;
@@ -90,6 +92,8 @@ export interface AnomalyCaseDemographicResponse {
   prediction_id: string;
   display_name: string;
   user_type: string;
+  /** When true, visitor/guest predictions should label as Subordinate. */
+  is_subordinate?: boolean;
   user_id: string;
   total_entries: number;
   average_entry_per_week: number;

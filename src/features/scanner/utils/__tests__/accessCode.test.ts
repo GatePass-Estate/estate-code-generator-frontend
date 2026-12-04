@@ -78,6 +78,7 @@ describe('guest details', () => {
       resident_phone_number: '',
       code: 'ABC123',
       isResident: true,
+      is_subordinate: false,
     });
   });
 

@@ -1,5 +1,6 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import { Guest, GuestApiResponse } from '@/src/features/visitors/types/guests';
+import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
 
 /** Same match the guests list used inline: name is lowercased, relationship is not. */
 export function filterGuests(guests: Guest[], searchQuery: string): Guest[] {
@@ -7,6 +8,11 @@ export function filterGuests(guests: Guest[], searchQuery: string): Guest[] {
   return guests.filter(
     (guest) => guest.guest_name.toLowerCase().includes(query) || guest.relationship?.includes(query)
   );
+}
+
+/** Split My Guests / Subordinates solely by the persisted `is_subordinate` flag. */
+export function filterGuestsBySubordinateFlag(guests: Guest[], isSubordinate: boolean): Guest[] {
+  return guests.filter((guest) => isSubordinateGuest(guest) === isSubordinate);
 }
 
 export function removeGuestFromList(
