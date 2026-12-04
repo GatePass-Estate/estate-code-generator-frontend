@@ -27,6 +27,7 @@ export default function HistoryDetailScreen() {
     name?: string;
     category?: string;
     isActive?: string;
+    isSubordinate?: string;
   }>();
 
   const hashedCode = params.codeId ?? '';
@@ -82,15 +83,20 @@ export default function HistoryDetailScreen() {
   );
 
   const openDurationScreen = useCallback(() => {
+    const isSubordinate =
+      latest?.is_subordinate === true ||
+      (Array.isArray(params.isSubordinate) ? params.isSubordinate[0] : params.isSubordinate) ===
+        'true';
     router.push({
       pathname: '/duration',
       params: {
-        visitorName: name || 'Guest',
+        visitorName: name || (isSubordinate ? 'Subordinate' : 'Guest'),
         relationship: category || 'other',
         gender,
+        isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
-  }, [category, gender, name]);
+  }, [category, gender, latest?.is_subordinate, name, params.isSubordinate]);
 
   const handleShare = useCallback(async () => {
     try {

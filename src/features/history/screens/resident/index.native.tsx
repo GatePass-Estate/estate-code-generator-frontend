@@ -35,6 +35,10 @@ import {
 } from '@/src/shared/utils/helpers';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
+import {
+  readVisitorLogSubordinateFlag,
+  visitorAccessKindLabel,
+} from '@/src/features/history/utils/visitorLogKind';
 
 type HistoryMode = 'past' | 'upcoming';
 
@@ -47,7 +51,7 @@ function resolveHistoryMode(tab?: string | string[]): HistoryMode {
   return value === 'upcoming' ? 'upcoming' : 'past';
 }
 
-/** Keep the latest access event per hashed code. */
+/** Keep the latest access event per hashed code; preserve subordinate if either row has it. */
 function dedupeByCode(entries: VisitorLogEntry[]) {
   const byCode = new Map<string, VisitorLogEntry>();
 
@@ -57,7 +61,13 @@ function dedupeByCode(entries: VisitorLogEntry[]) {
       !existing ||
       parseLogDate(entry.visit_time).getTime() > parseLogDate(existing.visit_time).getTime()
     ) {
-      byCode.set(entry.hashed_code, entry);
+      byCode.set(entry.hashed_code, {
+        ...entry,
+        is_subordinate:
+          readVisitorLogSubordinateFlag(entry) || readVisitorLogSubordinateFlag(existing),
+      });
+    } else if (readVisitorLogSubordinateFlag(entry) && !readVisitorLogSubordinateFlag(existing)) {
+      byCode.set(entry.hashed_code, { ...existing, is_subordinate: true });
     }
   });
 
@@ -71,6 +81,7 @@ function openPastDetail(entry: VisitorLogEntry) {
       codeId: entry.hashed_code,
       name: entry.visitor_fullname,
       category: entry.relationship_with_resident,
+      isSubordinate: readVisitorLogSubordinateFlag(entry) ? 'true' : 'false',
     },
   });
 }
@@ -95,7 +106,7 @@ function PastHistoryCard({
   onRefresh: () => void;
   onPress: () => void;
 }) {
-  const visitorKind = entry.is_subordinate ? 'Subordinate' : 'Guest';
+  const visitorKind = visitorAccessKindLabel(entry);
 
   return (
     <Pressable
@@ -292,12 +303,14 @@ export default function HistoryTabScreen() {
   }, [fillViewport, pastQuery.data]);
 
   const handleRefresh = useCallback((entry: VisitorLogEntry) => {
+    const isSubordinate = readVisitorLogSubordinateFlag(entry);
     router.push({
       pathname: '/duration',
       params: {
-        visitorName: entry.visitor_fullname || 'Guest',
+        visitorName: entry.visitor_fullname || (isSubordinate ? 'Subordinate' : 'Guest'),
         relationship: entry.relationship_with_resident || 'other',
         gender: entry.gender || 'prefer_not_to_say',
+        isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
   }, []);

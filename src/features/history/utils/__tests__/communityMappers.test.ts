@@ -25,16 +25,23 @@ const visitor = (overrides: Partial<VisitorLogEntry> = {}): VisitorLogEntry => (
 });
 
 describe('mapVisitorLogToCommunityEntry', () => {
-  it('shows who was visited and the relationship under the name', () => {
+  it('shows who was visited, Guest kind, and the relationship under the name', () => {
     const entry = mapVisitorLogToCommunityEntry(visitor());
-    expect(entry.subtitle).toBe('Tayo  •  Technician');
+    expect(entry.subtitle).toBe('Tayo  •  Guest  •  Technician');
+    expect(entry.category).toBe('Guest');
     expect(entry.receiver).toBe('visitor');
     expect(entry.hashed_code).toBe('ABC123');
   });
 
+  it('labels subordinates from the visitor-log flag', () => {
+    const entry = mapVisitorLogToCommunityEntry(visitor({ is_subordinate: true }));
+    expect(entry.category).toBe('Subordinate');
+    expect(entry.subtitle).toBe('Tayo  •  Subordinate  •  Technician');
+  });
+
   it('drops the resident when the log has none', () => {
     expect(mapVisitorLogToCommunityEntry(visitor({ resident_fullname: null })).subtitle).toBe(
-      'Technician'
+      'Guest  •  Technician'
     );
   });
 });

@@ -7,6 +7,7 @@ import {
   AnomalyOverviewResponse,
   AnomalyPrediction,
 } from '@/src/features/ai/services/anomaly';
+import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
 
 /** Plot and factor rows include the aliases the charts already read. */
 export interface AnomalyPlotPoint {
@@ -82,7 +83,34 @@ export type AnomalyPredictionRow = AnomalyPrediction & {
   user_id?: string;
   role?: string;
   name?: string;
+  isSubordinate?: boolean;
+  subordinate?: boolean;
 };
+
+/** Display label for anomaly result rows: Resident / Subordinate / Guest / Security. */
+export function formatAnomalyUserTypeLabel(row: {
+  user_type?: string | null;
+  role?: string | null;
+  is_subordinate?: boolean | null;
+  isSubordinate?: boolean | null;
+  subordinate?: boolean | null;
+}): string {
+  const record = row as Record<string, unknown>;
+  const isSubordinate = coerceSubordinateFlag(
+    record.is_subordinate ?? record.isSubordinate ?? record.subordinate
+  );
+  if (isSubordinate) return 'Subordinate';
+
+  const raw = String(row.user_type || row.role || '')
+    .trim()
+    .toLowerCase();
+  if (raw === 'subordinate') return 'Subordinate';
+  if (raw === 'visitor' || raw === 'guest') return 'Guest';
+  if (raw === 'resident') return 'Resident';
+  if (raw === 'security' || raw === 'guard') return 'Security';
+  if (!raw) return 'Guest';
+  return String(row.user_type || row.role);
+}
 
 export function unwrapAnomalyPayload<T>(
   value: (T & { data?: T | null }) | null | undefined
