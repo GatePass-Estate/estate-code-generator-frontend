@@ -1,4 +1,5 @@
 import {
+  enrichAnomalyPredictionsWithSubordinateNames,
   formatAnomalyUserTypeLabel,
   normalizeAnomalyPredictionRow,
   readAnomalySubordinateFlag,
@@ -23,6 +24,7 @@ describe('formatAnomalyUserTypeLabel', () => {
     expect(
       formatAnomalyUserTypeLabel({
         user_type: 'visitor',
+        // nested via normalize
         ...normalizeAnomalyPredictionRow({
           user_type: 'visitor',
           visitor: { isSubordinate: '1' },
@@ -34,5 +36,30 @@ describe('formatAnomalyUserTypeLabel', () => {
   it('keeps resident and security labels', () => {
     expect(formatAnomalyUserTypeLabel({ user_type: 'resident' })).toBe('Resident');
     expect(formatAnomalyUserTypeLabel({ role: 'security' })).toBe('Security');
+  });
+
+  it('enriches visitor predictions whose name is on the subordinate visit set', () => {
+    const enriched = enrichAnomalyPredictionsWithSubordinateNames(
+      [
+        {
+          id: '1',
+          created_at: '',
+          prediction_type: 'access',
+          user_type: 'visitor',
+          gender: 'female',
+          display_name: 'Ada Lovelace',
+          final_score: 1,
+          is_anomalous: true,
+          severity: 'high',
+          anomaly_type: 'x',
+          has_tier1_summary: false,
+          has_tier2_summary: false,
+          is_subordinate: false,
+        },
+      ],
+      new Set(['ada lovelace'])
+    );
+    expect(enriched[0].is_subordinate).toBe(true);
+    expect(formatAnomalyUserTypeLabel(enriched[0])).toBe('Subordinate');
   });
 });

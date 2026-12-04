@@ -8,6 +8,7 @@ import {
   AnomalyPrediction,
 } from '@/src/features/ai/services/anomaly';
 import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
+import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
 
 /** Plot and factor rows include the aliases the charts already read. */
 export interface AnomalyPlotPoint {
@@ -120,6 +121,34 @@ export function normalizeAnomalyPredictionRow(raw: unknown): AnomalyPredictionRo
     ...row,
     is_subordinate: readAnomalySubordinateFlag(row),
   };
+}
+
+/**
+ * Predictions often keep user_type=visitor/guest and omit is_subordinate.
+ * Mark rows whose display name appears in the estate subordinate visit set.
+ */
+export function enrichAnomalyPredictionsWithSubordinateNames(
+  rows: AnomalyPredictionRow[],
+  subordinateNames: Set<string> | Iterable<string>
+): AnomalyPredictionRow[] {
+  const names = subordinateNames instanceof Set ? subordinateNames : new Set(subordinateNames);
+  if (names.size === 0) {
+    return rows.map((row) => ({
+      ...row,
+      is_subordinate: readAnomalySubordinateFlag(row),
+    }));
+  }
+
+  return rows.map((row) => {
+    if (readAnomalySubordinateFlag(row)) {
+      return { ...row, is_subordinate: true };
+    }
+    const displayName = normalizePersonName(row.display_name || row.name);
+    if (displayName && names.has(displayName)) {
+      return { ...row, is_subordinate: true };
+    }
+    return { ...row, is_subordinate: false };
+  });
 }
 
 /** Display label for anomaly result rows: Resident / Subordinate / Guest / Security. */
