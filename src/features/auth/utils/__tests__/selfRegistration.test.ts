@@ -1,5 +1,6 @@
 import {
   buildSelfRegistrationPayload,
+  fillEstateLocation,
   toRegistrationLinkInfo,
   validateSelfRegistrationAddress,
 } from '@/src/features/auth/utils/selfRegistration';
@@ -42,6 +43,23 @@ describe('toRegistrationLinkInfo', () => {
     ).toEqual({ estateName: 'Green Estate', city: 'Ikeja', state: 'Lagos', postalCode: '100001' });
   });
 
+  it('reads the estate_* location keys the validate endpoint returns', () => {
+    expect(
+      toRegistrationLinkInfo({
+        valid: true,
+        estate_name: 'Palm View Estate',
+        estate_city: 'Lekki',
+        estate_postal_code: '413272',
+        estate_state: 'Lagos State',
+      })
+    ).toEqual({
+      estateName: 'Palm View Estate',
+      city: 'Lekki',
+      state: 'Lagos State',
+      postalCode: '413272',
+    });
+  });
+
   it('leaves blanks the backend did not send, and falls back for the city', () => {
     expect(toRegistrationLinkInfo({ valid: true, estate_name: 'Green Estate' }, 'Lekki')).toEqual({
       estateName: 'Green Estate',
@@ -81,6 +99,36 @@ describe('buildSelfRegistrationPayload', () => {
       home_address: '12, Palm Court, Ikeja, Lagos, 100001',
       gender: 'female',
       role: 'resident',
+    });
+  });
+});
+
+describe('fillEstateLocation', () => {
+  const info = { estateName: 'Palm Court', city: '', state: '', postalCode: '' };
+
+  it('fills blank city, state and postal code from the estate search', () => {
+    expect(
+      fillEstateLocation(info, { city: 'Lekki', state: 'Lagos', postalCode: '101245' })
+    ).toEqual({ estateName: 'Palm Court', city: 'Lekki', state: 'Lagos', postalCode: '101245' });
+  });
+
+  it('keeps values the link already sent', () => {
+    expect(
+      fillEstateLocation(
+        { ...info, city: 'Ikoyi', state: 'Lagos', postalCode: '106104' },
+        { city: 'Lekki', state: 'Abuja', postalCode: '999' }
+      )
+    ).toEqual({ estateName: 'Palm Court', city: 'Ikoyi', state: 'Lagos', postalCode: '106104' });
+  });
+
+  it('fills only the fields that are still blank', () => {
+    expect(
+      fillEstateLocation({ ...info, state: 'Lagos' }, { state: 'Abuja', postalCode: '1' })
+    ).toEqual({
+      estateName: 'Palm Court',
+      city: '',
+      state: 'Lagos',
+      postalCode: '1',
     });
   });
 });

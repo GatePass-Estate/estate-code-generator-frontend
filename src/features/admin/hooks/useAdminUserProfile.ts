@@ -7,6 +7,7 @@ import { queryKeys } from '@/src/shared/services/api/queryKeys';
 import { useUserStore } from '@/src/store/userStore';
 import { useAuthStore } from '@/src/features/auth/store/authStore';
 import { useAuth } from '@/src/features/auth/hooks/useAuthContext';
+import { fetchEstateRequireKyc } from '@/src/features/auth/hooks/useEstateRequireKyc';
 import {
   deactivateUser,
   deleteUser,
@@ -29,6 +30,7 @@ import type { Household } from '@/src/features/admin/types/household';
 import {
   hasApprovedIdDocument,
   PROMOTE_REQUIRES_APPROVED_ID_MESSAGE,
+  promotionNeedsApprovedId,
 } from '@/src/features/admin/utils/roleChange';
 import {
   emptyUser,
@@ -246,10 +248,12 @@ export function useAdminUserProfile(routeUserId: string | string[] | undefined) 
     if (action === 'promote') setPromotionError('');
     try {
       if (action === 'promote') {
-        const { documents } = await getUserDocuments(userId, 'id_card', ['active']);
-        if (!hasApprovedIdDocument(documents)) {
-          setPromotionError(PROMOTE_REQUIRES_APPROVED_ID_MESSAGE);
-          return false;
+        if (promotionNeedsApprovedId(await fetchEstateRequireKyc())) {
+          const { documents } = await getUserDocuments(userId, 'id_card', ['active']);
+          if (!hasApprovedIdDocument(documents)) {
+            setPromotionError(PROMOTE_REQUIRES_APPROVED_ID_MESSAGE);
+            return false;
+          }
         }
         await promoteToAdmin(userId);
       } else {
