@@ -7,6 +7,7 @@ import {
   ResidentLogListResponse,
   VisitorLogListResponse,
 } from '@/src/features/history/types/accessLogs';
+import { unwrapVisitorLogListPayload } from '@/src/features/history/utils/visitorLogKind';
 
 function buildQuery(params?: AccessLogHistoryParams) {
   const search = new URLSearchParams();
@@ -21,6 +22,13 @@ function buildQuery(params?: AccessLogHistoryParams) {
 
   const query = search.toString();
   return query ? `?${query}` : '';
+}
+
+function normalizeVisitorLogResponse(
+  data: unknown,
+  params?: AccessLogHistoryParams
+): VisitorLogListResponse {
+  return unwrapVisitorLogListPayload(data, params);
 }
 
 export async function getMyResidentAccessLogs(
@@ -41,7 +49,7 @@ export async function getMyVisitorAccessLogs(
   try {
     const api = Api('code');
     const axiosRes = await api.get(`/codeservice/visitorlog/me${buildQuery(params)}`);
-    return axiosRes.data;
+    return normalizeVisitorLogResponse(axiosRes.data, params);
   } catch (error: unknown) {
     // No visitor history yet
     if (isAxiosError(error) && error.response?.status === 404) {
@@ -75,7 +83,7 @@ export async function getMyVisitorAccessLogByCode(
     const axiosRes = await api.get(
       `/codeservice/visitorlog/me/${encodeURIComponent(code)}${buildQuery(params)}`
     );
-    return axiosRes.data;
+    return normalizeVisitorLogResponse(axiosRes.data, params);
   } catch (error: unknown) {
     raiseApiError(error, 'Could not fetch guest code history', true);
   }
@@ -87,7 +95,7 @@ export async function getEstateVisitorLogs(
   try {
     const api = Api('code');
     const axiosRes = await api.get(`/codeservice/visitorlog/user${buildQuery(params)}`);
-    return axiosRes.data;
+    return normalizeVisitorLogResponse(axiosRes.data, params);
   } catch (error: unknown) {
     raiseApiError(error, 'Could not fetch guest history', true);
   }
@@ -114,7 +122,7 @@ export async function getEstateVisitorLogByCode(
     const axiosRes = await api.get(
       `/codeservice/visitorlog/user/${encodeURIComponent(code)}${buildQuery(params)}`
     );
-    return axiosRes.data;
+    return normalizeVisitorLogResponse(axiosRes.data, params);
   } catch (error: unknown) {
     raiseApiError(error, 'Could not fetch guest code history', true);
   }

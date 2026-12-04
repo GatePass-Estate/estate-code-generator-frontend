@@ -54,7 +54,9 @@ function InviteDetailsModal({
 
           {result?.isResident === false && (
             <>
-              <h3 className="text-[14px] font-Inter font-normal mt-[18px] mb-3">Guest Details</h3>
+              <h3 className="text-[14px] font-Inter font-normal mt-[18px] mb-3">
+                {result?.is_subordinate ? 'Subordinate Details' : 'Guest Details'}
+              </h3>
               <div className="bg-accent text-primary rounded-lg p-5 mb-6">
                 <div className="flex justify-between items-start py-2 px-1">
                   <div className="w-40 text-[14px]">Name :</div>

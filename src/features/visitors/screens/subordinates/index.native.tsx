@@ -60,6 +60,7 @@ export default function SubordinatesListScreen() {
         gender: guest.gender ?? 'prefer_not_to_say',
         saveGuest: 'false',
         email: guest.email ?? '',
+        guestId: guest.id,
         isSubordinate: 'true',
       },
     });
@@ -108,7 +109,7 @@ export default function SubordinatesListScreen() {
         <View className="h-11 min-w-0 flex-1 flex-row items-center rounded-[16px] border-[0.5px] border-[#113E55] bg-[#EFF1F1] px-4">
           <GuestSearchIcon />
           <AppTextInput
-            placeholder="Search Guest List"
+            placeholder="Search Subordinate List"
             placeholderTextColor="#113E55"
             className="ml-1 flex-1"
             value={searchQuery}

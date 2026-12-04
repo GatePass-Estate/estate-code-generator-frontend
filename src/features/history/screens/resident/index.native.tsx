@@ -23,6 +23,8 @@ import AnimatedPillTabs from '@/src/shared/components/AnimatedPillTabs';
 import { ChevronRightIcon, HistoryRefreshIcon } from '@/src/assets/svgs';
 import { useMyVisitorAccessLogsInfinite } from '@/src/features/history/hooks/accessLogs';
 import { useUpcomingCodes } from '@/src/features/access-codes/hooks/codes';
+import { useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
+import { listRememberedSubordinates } from '@/src/features/visitors/utils/guestFlags';
 import { useUserStore } from '@/src/store/userStore';
 import { VisitorLogEntry } from '@/src/features/history/types/accessLogs';
 import { Codes } from '@/src/features/access-codes/types/codes';
@@ -35,11 +37,19 @@ import {
 } from '@/src/shared/utils/helpers';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
+import {
+  enrichVisitorLogsWithSubordinateNames,
+  readVisitorLogSubordinateFlag,
+  subordinateGuestNameSet,
+  visitorAccessKindLabel,
+} from '@/src/features/history/utils/visitorLogKind';
 
 type HistoryMode = 'past' | 'upcoming';
 
 /** Visits per page; the list is de-duplicated by code, so older codes arrive on later pages. */
 const PAST_PAGE_SIZE = 50;
+/** Load subordinates in larger pages so Past labels can match the list reliably. */
+const SUBORDINATE_LOOKUP_PAGE_SIZE = 50;
 const END_REACHED_THRESHOLD = 0.4;
 
 function resolveHistoryMode(tab?: string | string[]): HistoryMode {
@@ -47,7 +57,7 @@ function resolveHistoryMode(tab?: string | string[]): HistoryMode {
   return value === 'upcoming' ? 'upcoming' : 'past';
 }
 
-/** Keep the latest access event per hashed code. */
+/** Keep the latest access event per hashed code; preserve subordinate if either row has it. */
 function dedupeByCode(entries: VisitorLogEntry[]) {
   const byCode = new Map<string, VisitorLogEntry>();
 
@@ -57,7 +67,13 @@ function dedupeByCode(entries: VisitorLogEntry[]) {
       !existing ||
       parseLogDate(entry.visit_time).getTime() > parseLogDate(existing.visit_time).getTime()
     ) {
-      byCode.set(entry.hashed_code, entry);
+      byCode.set(entry.hashed_code, {
+        ...entry,
+        is_subordinate:
+          readVisitorLogSubordinateFlag(entry) || readVisitorLogSubordinateFlag(existing),
+      });
+    } else if (readVisitorLogSubordinateFlag(entry) && !readVisitorLogSubordinateFlag(existing)) {
+      byCode.set(entry.hashed_code, { ...existing, is_subordinate: true });
     }
   });
 
@@ -71,6 +87,7 @@ function openPastDetail(entry: VisitorLogEntry) {
       codeId: entry.hashed_code,
       name: entry.visitor_fullname,
       category: entry.relationship_with_resident,
+      isSubordinate: readVisitorLogSubordinateFlag(entry) ? 'true' : 'false',
     },
   });
 }
@@ -95,7 +112,7 @@ function PastHistoryCard({
   onRefresh: () => void;
   onPress: () => void;
 }) {
-  const visitorKind = entry.is_subordinate ? 'Subordinate' : 'Guest';
+  const visitorKind = visitorAccessKindLabel(entry);
 
   return (
     <Pressable
@@ -180,10 +197,42 @@ export default function HistoryTabScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const pastQuery = useMyVisitorAccessLogsInfinite(PAST_PAGE_SIZE, Boolean(user_id));
   const upcomingQuery = useUpcomingCodes(user_id);
-  const logs = useMemo(
-    () => (pastQuery.isError ? [] : (pastQuery.data?.pages.flatMap((page) => page.items) ?? [])),
-    [pastQuery.isError, pastQuery.data]
-  );
+  // visitorlog/me often omits is_subordinate — match Past rows to saved guests.
+  // Load the full guest book (no is_subordinate query) so pagination is not truncated
+  // by client-side filtering, then keep only subordinate names for enrichment.
+  const {
+    data: guestsLookupData,
+    hasNextPage: guestsLookupHasNextPage,
+    isFetchingNextPage: guestsLookupFetchingNextPage,
+    isError: guestsLookupError,
+    fetchNextPage: fetchNextGuestsLookupPage,
+  } = useMyGuestsInfinite(SUBORDINATE_LOOKUP_PAGE_SIZE, {
+    enabled: Boolean(user_id),
+  });
+
+  useEffect(() => {
+    if (guestsLookupHasNextPage && !guestsLookupFetchingNextPage && !guestsLookupError) {
+      void fetchNextGuestsLookupPage();
+    }
+  }, [
+    guestsLookupHasNextPage,
+    guestsLookupFetchingNextPage,
+    guestsLookupError,
+    guestsLookupData,
+    fetchNextGuestsLookupPage,
+  ]);
+
+  const subordinateNames = useMemo(() => {
+    const fromApi = guestsLookupData?.pages.flatMap((page) => page.items) ?? [];
+    return subordinateGuestNameSet([...fromApi, ...listRememberedSubordinates()]);
+  }, [guestsLookupData]);
+
+  const logs = useMemo(() => {
+    const raw = pastQuery.isError
+      ? []
+      : (pastQuery.data?.pages.flatMap((page) => page.items) ?? []);
+    return enrichVisitorLogsWithSubordinateNames(raw, subordinateNames);
+  }, [pastQuery.isError, pastQuery.data, subordinateNames]);
   const upcomingCodes = useMemo(
     () => (upcomingQuery.isError ? [] : (upcomingQuery.data?.items ?? [])),
     [upcomingQuery.isError, upcomingQuery.data]
@@ -292,12 +341,14 @@ export default function HistoryTabScreen() {
   }, [fillViewport, pastQuery.data]);
 
   const handleRefresh = useCallback((entry: VisitorLogEntry) => {
+    const isSubordinate = readVisitorLogSubordinateFlag(entry);
     router.push({
       pathname: '/duration',
       params: {
-        visitorName: entry.visitor_fullname || 'Guest',
+        visitorName: entry.visitor_fullname || (isSubordinate ? 'Subordinate' : 'Guest'),
         relationship: entry.relationship_with_resident || 'other',
         gender: entry.gender || 'prefer_not_to_say',
+        isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
   }, []);

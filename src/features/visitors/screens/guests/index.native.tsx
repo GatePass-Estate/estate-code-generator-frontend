@@ -132,12 +132,14 @@ const MyGuestMobile = () => {
   }, [refresh, refetch]);
 
   function openDurationForGuest({
+    id,
     name,
     relationship_with_resident,
     gender,
     email,
     isSubordinate,
   }: {
+    id?: string;
     name: string;
     gender: GenderType;
     relationship_with_resident: RelationshipType;
@@ -152,6 +154,7 @@ const MyGuestMobile = () => {
         gender: gender ?? 'prefer_not_to_say',
         saveGuest: 'false',
         email: email ?? '',
+        guestId: id ?? '',
         isSubordinate: isSubordinate ? 'true' : 'false',
       },
     });
@@ -323,6 +326,7 @@ const MyGuestMobile = () => {
             }}
             onGenerateCode={() =>
               openDurationForGuest({
+                id: item.id,
                 name: item.guest_name,
                 relationship_with_resident: item.relationship as RelationshipType,
                 gender: item.gender as GenderType,
