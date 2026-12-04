@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -85,6 +86,16 @@ export default function IncidentReportCreateScreen() {
   const draftReady = useRef(false);
   draftReady.current = draftLoaded;
   const hasDraft = Boolean(title.trim() || narrative.trim());
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -188,11 +199,16 @@ export default function IncidentReportCreateScreen() {
     useCallback(() => {
       if (Platform.OS !== 'android') return;
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        // Back closes an open keyboard first, the way Android does everywhere else.
+        if (keyboardOpen) {
+          Keyboard.dismiss();
+          return true;
+        }
         void requestExit();
         return true;
       });
       return () => subscription.remove();
-    }, [requestExit])
+    }, [keyboardOpen, requestExit])
   );
 
   const requestSubmit = () => {
