@@ -60,6 +60,7 @@ export default function SubordinatesListScreen() {
         gender: guest.gender ?? 'prefer_not_to_say',
         saveGuest: 'false',
         email: guest.email ?? '',
+        guestId: guest.id,
         isSubordinate: 'true',
       },
     });

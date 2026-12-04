@@ -117,7 +117,7 @@ export function normalizeGuest(raw: unknown, _options?: { applyOverride?: boolea
     gender: (data.gender as GenderType) ?? null,
     guest_phone_number: (data.guest_phone_number ?? data.guestPhoneNumber ?? null) as string | null,
     relationship: (data.relationship as RelationshipType) ?? null,
-    email: (data.email ?? null) as string | null,
+    email: (data.email ?? data.guest_email ?? data.guestEmail ?? null) as string | null,
     is_subordinate,
     created_at: String(data.created_at ?? data.createdAt ?? ''),
     updated_at: String(data.updated_at ?? data.updatedAt ?? ''),
