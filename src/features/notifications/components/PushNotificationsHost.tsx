@@ -89,7 +89,10 @@ export default function PushNotificationsHost() {
         // Read the store directly so a role change doesn't re-subscribe the
         // listener. Before the profile loads (cold start) role-gated types get
         // null here and fall through to the Info Board, whose modal links on.
-        const target = activityTarget(type, payload, useUserStore.getState().role);
+        const target = activityTarget(type, payload, useUserStore.getState().role, {
+          title: payload.title,
+          body: payload.body,
+        });
         if (target) {
           // Skipping the Info Board skips the read-on-open it does, so mark it here.
           const markRead = notification_id

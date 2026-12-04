@@ -55,6 +55,18 @@ export function normalizeVisitorLogEntry(raw: unknown): VisitorLogEntry {
   };
 }
 
+function normalizeVisitorLogEntryWithHint(
+  raw: unknown,
+  hint: { is_subordinate?: boolean } | undefined
+): VisitorLogEntry {
+  const entry = normalizeVisitorLogEntry(raw);
+  if (entry.is_subordinate === true) return entry;
+  if (hint?.is_subordinate !== undefined) {
+    return { ...entry, is_subordinate: hint.is_subordinate };
+  }
+  return entry;
+}
+
 export function normalizeVisitorLogListItems(items: unknown[] | undefined): VisitorLogEntry[] {
   return (items ?? []).map(normalizeVisitorLogEntry);
 }
@@ -65,7 +77,7 @@ export function normalizeVisitorLogListItems(items: unknown[] | undefined): Visi
  */
 export function unwrapVisitorLogListPayload(
   data: unknown,
-  params?: { page?: number; limit?: number }
+  params?: { page?: number; limit?: number; is_subordinate?: boolean }
 ): VisitorLogListResponse {
   const root = asRecord(data) ?? {};
   const nested = asRecord(root.data) ?? root;
@@ -77,7 +89,9 @@ export function unwrapVisitorLogListPayload(
     page: Number(nested.page ?? params?.page ?? 1) || 1,
     limit: Number(nested.limit ?? params?.limit ?? 20) || 20,
     total: Number(nested.total ?? items.length) || 0,
-    items: normalizeVisitorLogListItems(items),
+    items: items.map((item) =>
+      normalizeVisitorLogEntryWithHint(item, { is_subordinate: params?.is_subordinate })
+    ),
   };
 }
 

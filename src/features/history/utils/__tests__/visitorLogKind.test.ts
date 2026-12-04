@@ -70,6 +70,19 @@ describe('visitorLogKind', () => {
     expect(result.items[0].is_subordinate).toBe(true);
   });
 
+  it('uses the request subordinate filter as a fallback when rows omit the flag', () => {
+    const result = unwrapVisitorLogListPayload(
+      {
+        data: {
+          items: [{ id: '1', visitor_fullname: 'Ada' }],
+        },
+      },
+      { is_subordinate: true }
+    );
+    expect(result.items[0].is_subordinate).toBe(true);
+    expect(visitorAccessKindLabel(result.items[0])).toBe('Subordinate');
+  });
+
   it('normalizes person names for matching', () => {
     expect(normalizePersonName('  Ada   Lovelace ')).toBe('ada lovelace');
   });

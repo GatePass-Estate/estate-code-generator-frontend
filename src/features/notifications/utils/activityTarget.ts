@@ -9,6 +9,7 @@ import {
 import type { UserRolesType } from '@/src/shared/types/general';
 
 export type ActivityTarget = { href: Href; label: string };
+type ActivityContext = { title?: string | null; body?: string | null };
 
 type Metadata = Record<string, unknown> | null | undefined;
 
@@ -29,6 +30,22 @@ const SECURITY_TYPES = new Set([
   'TWO_FA_RECOVERY_USED',
 ]);
 
+function metadataFlag(metadata: Metadata, key: string): boolean {
+  const value = metadata?.[key];
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value === 1;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 'yes';
+  }
+  return false;
+}
+
+function mentionsSubordinate(context?: ActivityContext): boolean {
+  const text = `${context?.title ?? ''} ${context?.body ?? ''}`.toLowerCase();
+  return text.includes('subordinate');
+}
+
 function hasRole(roles: readonly string[], role: UserRolesType | undefined): boolean {
   return !!role && roles.includes(role);
 }
@@ -46,7 +63,8 @@ function isActionableBillingType(type: string, prefix: string): boolean {
 export function activityTarget(
   type: string | null | undefined,
   metadata: Metadata,
-  role: UserRolesType | undefined
+  role: UserRolesType | undefined,
+  context?: ActivityContext
 ): ActivityTarget | null {
   if (!type) return null;
 
@@ -94,6 +112,11 @@ export function activityTarget(
     // `code_id` is the guest code's hashed code, which is what the history detail is keyed by.
     const codeId = metadataId(metadata, 'code_id');
     const name = metadataId(metadata, 'visitor_name');
+    const isSubordinate =
+      metadataFlag(metadata, 'is_subordinate') ||
+      metadataFlag(metadata, 'isSubordinate') ||
+      metadataFlag(metadata, 'subordinate') ||
+      mentionsSubordinate(context);
     return {
       href: codeId
         ? {
@@ -101,7 +124,7 @@ export function activityTarget(
             params: name ? { codeId, name } : { codeId },
           }
         : '/user/history',
-      label: 'View guest history',
+      label: isSubordinate ? 'View subordinate history' : 'View guest history',
     };
   }
 

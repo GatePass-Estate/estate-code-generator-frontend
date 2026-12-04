@@ -135,6 +135,31 @@ describe('activityTarget', () => {
       }
     });
 
+    it('uses subordinate wording when the payload marks the visitor as subordinate', () => {
+      expect(
+        activityTarget(
+          'GUEST_CODE_USED',
+          { code_id: 'abc123', visitor_name: 'Ada', is_subordinate: 'true' },
+          'resident'
+        )
+      ).toEqual({
+        href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
+        label: 'View subordinate history',
+      });
+    });
+
+    it('uses subordinate wording when the notification copy says subordinate', () => {
+      expect(
+        activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'Ada' }, 'resident', {
+          title: 'Subordinate code used',
+          body: 'View subordinate history for Ada.',
+        })
+      ).toEqual({
+        href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
+        label: 'View subordinate history',
+      });
+    });
+
     it('omits a missing visitor name', () => {
       expect(
         activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'None' }, 'resident')

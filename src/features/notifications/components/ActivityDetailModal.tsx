@@ -4,8 +4,11 @@ import ActivityIcon from '@/src/features/notifications/components/ActivityIcon';
 import { activityTarget } from '@/src/features/notifications/utils/activityTarget';
 import {
   formatFullTimestamp,
+  metadataId,
   metadataRows,
 } from '@/src/features/notifications/utils/notificationDetail';
+import { useMyVisitorAccessLogByCode } from '@/src/features/history/hooks/accessLogs';
+import { visitorAccessKindLabel } from '@/src/features/history/utils/visitorLogKind';
 import type { NotificationItem } from '@/src/features/notifications/types/notification';
 import { useUserStore } from '@/src/store/userStore';
 
@@ -24,12 +27,27 @@ export default function ActivityDetailModal({
   onClose: () => void;
 }) {
   const role = useUserStore((state) => state.role);
+  const codeId =
+    activity?.type === 'GUEST_CODE_USED' ? (metadataId(activity.metadata, 'code_id') ?? '') : '';
+  const guestCodeHistory = useMyVisitorAccessLogByCode(
+    codeId,
+    { limit: 1, page: 1 },
+    activity?.type === 'GUEST_CODE_USED' && codeId.length > 0
+  );
 
   if (!activity) return null;
 
   const rows = metadataRows(activity.metadata);
   // Where this activity leads (anomaly, report, profile, ...); null when it has nowhere to go.
-  const target = activityTarget(activity.type, activity.metadata, role);
+  const target = activityTarget(activity.type, activity.metadata, role, {
+    title: activity.title,
+    body: activity.body,
+  });
+  const latestGuestVisit = guestCodeHistory.data?.items?.[0];
+  const targetLabel =
+    activity.type === 'GUEST_CODE_USED' && latestGuestVisit
+      ? `View ${visitorAccessKindLabel(latestGuestVisit).toLowerCase()} history`
+      : target?.label;
 
   const openTarget = () => {
     if (!target) return;
@@ -83,7 +101,7 @@ export default function ActivityDetailModal({
                 onPress={openTarget}
                 className="bg-primary rounded-full h-11 items-center justify-center mt-6"
               >
-                <Text className="text-[#F6F7F7] font-ubuntu-semibold text-sm">{target.label}</Text>
+                <Text className="text-[#F6F7F7] font-ubuntu-semibold text-sm">{targetLabel}</Text>
               </Pressable>
               <Pressable
                 onPress={onClose}

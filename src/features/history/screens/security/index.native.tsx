@@ -6,7 +6,7 @@ import {
   ListFooter,
   ListPlaceholder,
 } from '@/src/shared/components/lists/ListStates';
-import { View, Text, SectionList, Pressable, RefreshControl } from 'react-native';
+import { View, Text, SectionList, Pressable, RefreshControl, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { sharedStyles } from '@/src/shared/theme/styles';
@@ -46,25 +46,31 @@ function HistoryModeTabs({
     { value: 'subordinate', label: 'Subordinate History' },
   ];
   return (
-    <View className="mb-[17px] flex-row flex-wrap justify-center gap-2 self-center px-2">
-      {options.map((option) => {
-        const active = value === option.value;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            className={`rounded-full px-3 py-2 ${active ? 'bg-[#D7E8F0]' : 'bg-white'}`}
-          >
-            <Text
-              className={`text-caption font-inter-medium ${
-                active ? 'text-[#113E55]' : 'text-[#878686]'
-              }`}
+    <View className="mb-[17px]">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}
+      >
+        {options.map((option) => {
+          const active = value === option.value;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => onChange(option.value)}
+              className={`rounded-full px-3 py-2 ${active ? 'bg-[#D7E8F0]' : 'bg-white'}`}
             >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <Text
+                className={`text-caption font-inter-medium ${
+                  active ? 'text-[#113E55]' : 'text-[#878686]'
+                }`}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
