@@ -7,7 +7,7 @@ import {
   ResidentLogListResponse,
   VisitorLogListResponse,
 } from '@/src/features/history/types/accessLogs';
-import { normalizeVisitorLogListItems } from '@/src/features/history/utils/visitorLogKind';
+import { unwrapVisitorLogListPayload } from '@/src/features/history/utils/visitorLogKind';
 
 function buildQuery(params?: AccessLogHistoryParams) {
   const search = new URLSearchParams();
@@ -25,16 +25,10 @@ function buildQuery(params?: AccessLogHistoryParams) {
 }
 
 function normalizeVisitorLogResponse(
-  data: VisitorLogListResponse,
+  data: unknown,
   params?: AccessLogHistoryParams
 ): VisitorLogListResponse {
-  return {
-    ...data,
-    page: data.page ?? params?.page ?? 1,
-    limit: data.limit ?? params?.limit ?? 20,
-    total: data.total ?? 0,
-    items: normalizeVisitorLogListItems(data.items),
-  };
+  return unwrapVisitorLogListPayload(data, params);
 }
 
 export async function getMyResidentAccessLogs(
