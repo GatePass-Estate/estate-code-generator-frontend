@@ -38,6 +38,8 @@ function RootLayoutContent() {
 
   useLayoutEffect(() => {
     patchAndroidDoubleNavigation();
+    // Re-apply once the app window exists; the call above runs at module load, before it may.
+    forceLightAppearance();
   }, []);
 
   if (!isReady) {
