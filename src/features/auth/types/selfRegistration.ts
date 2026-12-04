@@ -1,9 +1,16 @@
 import type { GenderType } from '@/src/shared/types/general';
 
-/** `GET /registration/validate?token=…` (public). Location fields appear once the backend sends them. */
+/**
+ * `GET /registration/validate?token=…` (public). The backend sends the estate's location as
+ * `estate_city`, `estate_state` and `estate_postal_code`; the bare `city`, `state` and
+ * `postal_code` keys are read as well in case a response uses them.
+ */
 export type RegistrationLinkInfoResponse = {
   valid: boolean;
   estate_name: string;
+  estate_city?: string | null;
+  estate_state?: string | null;
+  estate_postal_code?: string | null;
   city?: string | null;
   state?: string | null;
   lga?: string | null;

@@ -7,17 +7,27 @@ import type {
   SelfRegistrationPayload,
   SelfRegistrationResponse,
 } from '@/src/features/auth/types/selfRegistration';
-import { toRegistrationLinkInfo } from '@/src/features/auth/utils/selfRegistration';
+import {
+  fillEstateLocation,
+  toRegistrationLinkInfo,
+} from '@/src/features/auth/utils/selfRegistration';
 
-/** City from the public estate search, for links whose validate response has no location yet. */
-async function lookupEstateCity(estateName: string): Promise<string> {
+/**
+ * City, state and postal code from the public estate search, for links whose validate response
+ * leaves them blank. Nothing is found when the search fails or the name does not match.
+ */
+async function lookupEstateLocation(estateName: string) {
   try {
     const { items } = await searchPublicEstates(estateName);
     const wanted = estateName.trim().toLowerCase();
     const match = items.find((item) => item.name?.trim().toLowerCase() === wanted);
-    return match?.city?.trim() ?? '';
+    return {
+      city: match?.city || match?.lga || '',
+      state: match?.state || '',
+      postalCode: match?.postal_code || '',
+    };
   } catch {
-    return '';
+    return { city: '', state: '', postalCode: '' };
   }
 }
 
@@ -34,8 +44,9 @@ export async function validateRegistrationLink(token: string): Promise<Registrat
   }
 
   const info = toRegistrationLinkInfo(response);
-  if (!info.city && info.estateName) {
-    return { ...info, city: await lookupEstateCity(info.estateName) };
+  const complete = info.city && info.state && info.postalCode;
+  if (!complete && info.estateName) {
+    return fillEstateLocation(info, await lookupEstateLocation(info.estateName));
   }
   return info;
 }
