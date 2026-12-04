@@ -175,6 +175,7 @@ export default function EditGuestScreen() {
             else router.replace(isSubordinate ? '/subordinates' : '/user/guests');
           }}
           subtitleClassName="text-[#878686]"
+          containerClassName="mb-[19px]"
         />
 
         <View style={{ gap: 19 }}>

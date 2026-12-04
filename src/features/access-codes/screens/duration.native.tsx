@@ -488,27 +488,29 @@ export default function SetAccessCodeDurationScreen() {
           </Pressable>
         </Expand>
 
-        {/* Align with PlanSwitchRow left edge (card content starts at px-4). */}
-        <Pressable
-          onPress={() => setShareToEmail((prev) => !prev)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: shareToEmail }}
-          className="mt-6 flex-row items-center gap-2.5 self-start px-4 py-1"
-        >
-          <View
-            className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${
-              shareToEmail ? 'bg-primary' : 'bg-transparent'
-            }`}
+        {/* Only when this guest/subordinate actually has an email on file. */}
+        {guestEmail ? (
+          <Pressable
+            onPress={() => setShareToEmail((prev) => !prev)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: shareToEmail }}
+            className="mt-6 flex-row items-center gap-2.5 self-start px-4 py-1"
           >
-            {shareToEmail ? <MaterialIcons name="check" size={14} color="#F6F7F7" /> : null}
-          </View>
-          <Text
-            className="text-[12px] font-inter-medium leading-[16px] text-primary"
-            style={{ includeFontPadding: false }}
-          >
-            Also Share to Guest Email
-          </Text>
-        </Pressable>
+            <View
+              className={`h-5 w-5 items-center justify-center rounded-[3px] border-[1.5px] border-primary ${
+                shareToEmail ? 'bg-primary' : 'bg-transparent'
+              }`}
+            >
+              {shareToEmail ? <MaterialIcons name="check" size={14} color="#F6F7F7" /> : null}
+            </View>
+            <Text
+              className="text-[12px] font-inter-medium leading-[16px] text-primary"
+              style={{ includeFontPadding: false }}
+            >
+              Also Share to Guest Email
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View className="mt-auto w-full pt-10">
           <PlanNoticeSlot {...codeNoticeProps}>
