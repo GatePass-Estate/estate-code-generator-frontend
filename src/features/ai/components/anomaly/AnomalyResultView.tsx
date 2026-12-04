@@ -159,37 +159,39 @@ export default function AnomalyResultView({
   });
 
   // Predictions often omit is_subordinate; match names to estate subordinate visitor logs.
-  const subordinateLogsQuery = useEstateVisitorLogsInfinite(
+  const {
+    data: subordinateLogsData,
+    hasNextPage: subordinateLogsHasNextPage,
+    isFetchingNextPage: subordinateLogsFetchingNextPage,
+    isError: subordinateLogsError,
+    fetchNextPage: fetchNextSubordinateLogsPage,
+  } = useEstateVisitorLogsInfinite(
     SUBORDINATE_LOOKUP_PAGE_SIZE,
     Boolean(estate_id) && isActive,
     true
   );
 
   React.useEffect(() => {
-    if (
-      subordinateLogsQuery.hasNextPage &&
-      !subordinateLogsQuery.isFetchingNextPage &&
-      !subordinateLogsQuery.isError
-    ) {
-      void subordinateLogsQuery.fetchNextPage();
+    if (subordinateLogsHasNextPage && !subordinateLogsFetchingNextPage && !subordinateLogsError) {
+      void fetchNextSubordinateLogsPage();
     }
   }, [
-    subordinateLogsQuery.hasNextPage,
-    subordinateLogsQuery.isFetchingNextPage,
-    subordinateLogsQuery.isError,
-    subordinateLogsQuery.data,
-    subordinateLogsQuery.fetchNextPage,
+    subordinateLogsHasNextPage,
+    subordinateLogsFetchingNextPage,
+    subordinateLogsError,
+    subordinateLogsData,
+    fetchNextSubordinateLogsPage,
   ]);
 
   const subordinateNames = React.useMemo(() => {
-    const items = subordinateLogsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    const items = subordinateLogsData?.pages.flatMap((page) => page.items) ?? [];
     const names = new Set<string>();
     for (const entry of items) {
       const name = normalizePersonName(entry.visitor_fullname);
       if (name) names.add(name);
     }
     return names;
-  }, [subordinateLogsQuery.data]);
+  }, [subordinateLogsData]);
 
   const predictions = React.useMemo(
     () =>
