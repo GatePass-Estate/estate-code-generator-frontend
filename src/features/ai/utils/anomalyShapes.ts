@@ -8,6 +8,7 @@ import {
   AnomalyPrediction,
 } from '@/src/features/ai/services/anomaly';
 import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
+import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
 
 /** Plot and factor rows include the aliases the charts already read. */
 export interface AnomalyPlotPoint {
@@ -87,6 +88,69 @@ export type AnomalyPredictionRow = AnomalyPrediction & {
   subordinate?: boolean;
 };
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/** Read subordinate flag from flat or nested anomaly prediction / demographic payloads. */
+export function readAnomalySubordinateFlag(
+  row: Record<string, unknown> | AnomalyPredictionRow | null | undefined
+): boolean {
+  if (!row) return false;
+  const record = row as Record<string, unknown>;
+  if (coerceSubordinateFlag(record.is_subordinate ?? record.isSubordinate ?? record.subordinate)) {
+    return true;
+  }
+  for (const key of ['guest', 'visitor', 'user', 'demographic', 'data'] as const) {
+    const nested = asRecord(record[key]);
+    if (
+      nested &&
+      coerceSubordinateFlag(nested.is_subordinate ?? nested.isSubordinate ?? nested.subordinate)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function normalizeAnomalyPredictionRow(raw: unknown): AnomalyPredictionRow {
+  const row = (raw ?? {}) as AnomalyPredictionRow & Record<string, unknown>;
+  return {
+    ...row,
+    is_subordinate: readAnomalySubordinateFlag(row),
+  };
+}
+
+/**
+ * Predictions often keep user_type=visitor/guest and omit is_subordinate.
+ * Mark rows whose display name appears in the estate subordinate visit set.
+ */
+export function enrichAnomalyPredictionsWithSubordinateNames(
+  rows: AnomalyPredictionRow[],
+  subordinateNames: Set<string> | Iterable<string>
+): AnomalyPredictionRow[] {
+  const names = subordinateNames instanceof Set ? subordinateNames : new Set(subordinateNames);
+  if (names.size === 0) {
+    return rows.map((row) => ({
+      ...row,
+      is_subordinate: readAnomalySubordinateFlag(row),
+    }));
+  }
+
+  return rows.map((row) => {
+    if (readAnomalySubordinateFlag(row)) {
+      return { ...row, is_subordinate: true };
+    }
+    const displayName = normalizePersonName(row.display_name || row.name);
+    if (displayName && names.has(displayName)) {
+      return { ...row, is_subordinate: true };
+    }
+    return { ...row, is_subordinate: false };
+  });
+}
+
 /** Display label for anomaly result rows: Resident / Subordinate / Guest / Security. */
 export function formatAnomalyUserTypeLabel(row: {
   user_type?: string | null;
@@ -95,11 +159,7 @@ export function formatAnomalyUserTypeLabel(row: {
   isSubordinate?: boolean | null;
   subordinate?: boolean | null;
 }): string {
-  const record = row as Record<string, unknown>;
-  const isSubordinate = coerceSubordinateFlag(
-    record.is_subordinate ?? record.isSubordinate ?? record.subordinate
-  );
-  if (isSubordinate) return 'Subordinate';
+  if (readAnomalySubordinateFlag(row as Record<string, unknown>)) return 'Subordinate';
 
   const raw = String(row.user_type || row.role || '')
     .trim()
@@ -232,12 +292,13 @@ export function normalizeAnomalyPredictions(data: unknown): {
 } {
   const record = data && typeof data === 'object' ? (data as { data?: unknown }) : undefined;
   const actual = record?.data || data;
-  const items = Array.isArray(actual)
-    ? (actual as AnomalyPredictionRow[])
+  const rawItems = Array.isArray(actual)
+    ? actual
     : (((actual as { items?: unknown; predictions?: unknown; results?: unknown } | null)?.items ||
         (actual as { predictions?: unknown }).predictions ||
         (actual as { results?: unknown }).results ||
-        []) as AnomalyPredictionRow[]);
+        []) as unknown[]);
+  const items = (Array.isArray(rawItems) ? rawItems : []).map(normalizeAnomalyPredictionRow);
   const body =
     actual && typeof actual === 'object' && !Array.isArray(actual)
       ? (actual as { total?: unknown; count?: unknown })

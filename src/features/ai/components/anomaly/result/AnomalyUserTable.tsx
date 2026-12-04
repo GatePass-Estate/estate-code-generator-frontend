@@ -8,8 +8,8 @@ import TableEmptyState from '@/src/features/ai/components/shared/TableEmptyState
 import {
   AnomalyPredictionRow,
   formatAnomalyUserTypeLabel,
+  readAnomalySubordinateFlag,
 } from '@/src/features/ai/utils/anomalyShapes';
-import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
 
 export function AnomalyUserTable({
   predictions,
@@ -180,9 +180,7 @@ export function AnomalyUserTable({
                     onPress={() => {
                       const idToUse = row.prediction_id || row.id || row.user_id;
                       if (!idToUse) return;
-                      const isSubordinate = coerceSubordinateFlag(
-                        row.is_subordinate ?? row.isSubordinate ?? row.subordinate
-                      );
+                      const isSubordinate = readAnomalySubordinateFlag(row);
                       router.push({
                         pathname: `/(protected)/(shared-screens)/ai-store/anomaly-detection/user/${idToUse}`,
                         params: {
