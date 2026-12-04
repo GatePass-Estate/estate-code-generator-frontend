@@ -38,7 +38,7 @@ describe('formatAnomalyUserTypeLabel', () => {
     expect(formatAnomalyUserTypeLabel({ role: 'security' })).toBe('Security');
   });
 
-  it('enriches visitor predictions whose name is on the subordinate visit set', () => {
+  it('enriches visitor predictions whose name is on the current subordinate list', () => {
     const enriched = enrichAnomalyPredictionsWithSubordinateNames(
       [
         {
@@ -61,5 +61,31 @@ describe('formatAnomalyUserTypeLabel', () => {
     );
     expect(enriched[0].is_subordinate).toBe(true);
     expect(formatAnomalyUserTypeLabel(enriched[0])).toBe('Subordinate');
+  });
+
+  it('demotes deleted subordinates when syncing list membership', () => {
+    const enriched = enrichAnomalyPredictionsWithSubordinateNames(
+      [
+        {
+          id: '1',
+          created_at: '',
+          prediction_type: 'access',
+          user_type: 'visitor',
+          gender: 'female',
+          display_name: 'Ada Lovelace',
+          final_score: 1,
+          is_anomalous: true,
+          severity: 'high',
+          anomaly_type: 'x',
+          has_tier1_summary: false,
+          has_tier2_summary: false,
+          is_subordinate: true,
+        },
+      ],
+      new Set(),
+      { syncVisitorMembership: true }
+    );
+    expect(enriched[0].is_subordinate).toBe(false);
+    expect(formatAnomalyUserTypeLabel(enriched[0])).toBe('Guest');
   });
 });

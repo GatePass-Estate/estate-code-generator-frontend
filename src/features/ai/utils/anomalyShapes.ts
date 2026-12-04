@@ -123,28 +123,36 @@ export function normalizeAnomalyPredictionRow(raw: unknown): AnomalyPredictionRo
   };
 }
 
+function isVisitorLikeAnomalyUser(row: AnomalyPredictionRow): boolean {
+  const raw = String(row.user_type || row.role || '')
+    .trim()
+    .toLowerCase();
+  return !raw || raw === 'visitor' || raw === 'guest' || raw === 'subordinate';
+}
+
 /**
  * Predictions often keep user_type=visitor/guest and omit is_subordinate.
- * Mark rows whose display name appears in the estate subordinate visit set.
+ * Mark rows whose display name is on the *current* Subordinates list.
+ * When `syncVisitorMembership` is on, visitor/guest rows follow that list only
+ * (deleted subordinates demote back to Guest).
  */
 export function enrichAnomalyPredictionsWithSubordinateNames(
   rows: AnomalyPredictionRow[],
-  subordinateNames: Set<string> | Iterable<string>
+  subordinateNames: Set<string> | Iterable<string>,
+  options?: { syncVisitorMembership?: boolean }
 ): AnomalyPredictionRow[] {
   const names = subordinateNames instanceof Set ? subordinateNames : new Set(subordinateNames);
-  if (names.size === 0) {
-    return rows.map((row) => ({
-      ...row,
-      is_subordinate: readAnomalySubordinateFlag(row),
-    }));
-  }
+  const syncMembership = Boolean(options?.syncVisitorMembership);
 
   return rows.map((row) => {
-    if (readAnomalySubordinateFlag(row)) {
-      return { ...row, is_subordinate: true };
-    }
     const displayName = normalizePersonName(row.display_name || row.name);
-    if (displayName && names.has(displayName)) {
+    const onSubordinateList = Boolean(displayName && names.has(displayName));
+
+    if (syncMembership && isVisitorLikeAnomalyUser(row)) {
+      return { ...row, is_subordinate: onSubordinateList };
+    }
+
+    if (readAnomalySubordinateFlag(row) || onSubordinateList) {
       return { ...row, is_subordinate: true };
     }
     return { ...row, is_subordinate: false };
