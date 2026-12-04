@@ -200,30 +200,32 @@ export default function HistoryTabScreen() {
   // visitorlog/me often omits is_subordinate — match Past rows to saved guests.
   // Load the full guest book (no is_subordinate query) so pagination is not truncated
   // by client-side filtering, then keep only subordinate names for enrichment.
-  const guestsLookupQuery = useMyGuestsInfinite(SUBORDINATE_LOOKUP_PAGE_SIZE, {
+  const {
+    data: guestsLookupData,
+    hasNextPage: guestsLookupHasNextPage,
+    isFetchingNextPage: guestsLookupFetchingNextPage,
+    isError: guestsLookupError,
+    fetchNextPage: fetchNextGuestsLookupPage,
+  } = useMyGuestsInfinite(SUBORDINATE_LOOKUP_PAGE_SIZE, {
     enabled: Boolean(user_id),
   });
 
   useEffect(() => {
-    if (
-      guestsLookupQuery.hasNextPage &&
-      !guestsLookupQuery.isFetchingNextPage &&
-      !guestsLookupQuery.isError
-    ) {
-      void guestsLookupQuery.fetchNextPage();
+    if (guestsLookupHasNextPage && !guestsLookupFetchingNextPage && !guestsLookupError) {
+      void fetchNextGuestsLookupPage();
     }
   }, [
-    guestsLookupQuery.hasNextPage,
-    guestsLookupQuery.isFetchingNextPage,
-    guestsLookupQuery.isError,
-    guestsLookupQuery.data,
-    guestsLookupQuery.fetchNextPage,
+    guestsLookupHasNextPage,
+    guestsLookupFetchingNextPage,
+    guestsLookupError,
+    guestsLookupData,
+    fetchNextGuestsLookupPage,
   ]);
 
   const subordinateNames = useMemo(() => {
-    const fromApi = guestsLookupQuery.data?.pages.flatMap((page) => page.items) ?? [];
+    const fromApi = guestsLookupData?.pages.flatMap((page) => page.items) ?? [];
     return subordinateGuestNameSet([...fromApi, ...listRememberedSubordinates()]);
-  }, [guestsLookupQuery.data]);
+  }, [guestsLookupData]);
 
   const logs = useMemo(() => {
     const raw = pastQuery.isError

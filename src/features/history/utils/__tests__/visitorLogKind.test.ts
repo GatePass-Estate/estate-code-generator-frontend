@@ -76,8 +76,8 @@ describe('visitorLogKind', () => {
 
   it('builds subordinate name sets from guest rows', () => {
     const names = subordinateGuestNameSet([
-      { guest_name: 'Ada Lovelace', is_subordinate: true },
-      { guest_name: 'Guest Only', is_subordinate: false },
+      { guest_name: 'Ada Lovelace', is_subordinate: true, is_deleted: false },
+      { guest_name: 'Guest Only', is_subordinate: false, is_deleted: false },
       { guest_name: 'Gone', is_subordinate: true, is_deleted: true },
     ]);
     expect(names.has('ada lovelace')).toBe(true);

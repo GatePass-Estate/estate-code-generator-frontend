@@ -83,7 +83,11 @@ export function unwrapVisitorLogListPayload(
 
 /** Build a lowercase name set from saved subordinate guests. */
 export function subordinateGuestNameSet(
-  guests: (Pick<Guest, 'guest_name' | 'is_subordinate' | 'is_deleted'> | null | undefined)[]
+  guests: (
+    | (Pick<Guest, 'guest_name' | 'is_subordinate'> & { is_deleted?: boolean | null })
+    | null
+    | undefined
+  )[]
 ): Set<string> {
   const names = new Set<string>();
   for (const guest of guests) {

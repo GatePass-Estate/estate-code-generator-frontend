@@ -22,14 +22,12 @@ describe('formatAnomalyUserTypeLabel', () => {
   it('reads nested subordinate flags', () => {
     expect(readAnomalySubordinateFlag({ guest: { is_subordinate: true } })).toBe(true);
     expect(
-      formatAnomalyUserTypeLabel({
-        user_type: 'visitor',
-        // nested via normalize
-        ...normalizeAnomalyPredictionRow({
+      formatAnomalyUserTypeLabel(
+        normalizeAnomalyPredictionRow({
           user_type: 'visitor',
           visitor: { isSubordinate: '1' },
-        }),
-      })
+        })
+      )
     ).toBe('Subordinate');
   });
 
