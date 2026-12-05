@@ -171,6 +171,8 @@ export function useAddGuest({
           timeframe,
           date: formattedDate,
           email: trimmedEmail,
+          // Creating with an email auto-sends once on the server.
+          emailShareCount: trimmedEmail ? '1' : '0',
           returnTo: 'active',
         },
       });

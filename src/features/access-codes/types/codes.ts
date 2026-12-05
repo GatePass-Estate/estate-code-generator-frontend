@@ -30,6 +30,8 @@ export type Codes = {
   is_subordinate?: boolean;
   additional_note?: string | null;
   guest_email?: string | null;
+  /** Times this code has been emailed; server caps at 3. */
+  email_share_count?: number;
 };
 
 export type CodesApiResponse = {

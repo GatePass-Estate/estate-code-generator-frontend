@@ -314,6 +314,8 @@ export default function SetAccessCodeDurationScreen() {
           timeframe,
           date: formattedDate,
           email: guestEmail,
+          // Creation with "Also Share to Guest Email" counts as the first send.
+          emailShareCount: shareToEmail && guestEmail ? '1' : '0',
           // Back from share: Active Codes on home, or History → Upcoming.
           returnTo: isUpcoming ? 'upcoming' : 'active',
         },

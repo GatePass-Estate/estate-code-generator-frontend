@@ -19,9 +19,12 @@ import {
   listRememberedSubordinates,
 } from '@/src/features/visitors/utils/guestFlags';
 import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
+import { errorStatus } from '@/src/shared/services/api/errors';
 import { getErrorMessage } from '@/src/shared/utils/helpers';
 
 const GUEST_EMAIL_LOOKUP_PAGE = 50;
+/** Server hard-cap for POST /codeservice/{code}/share. */
+const MAX_EMAIL_SHARES = 3;
 
 function DetailRow({
   label,
@@ -57,6 +60,7 @@ export default function InvitePage() {
     timeframe,
     address,
     email: emailParam,
+    initialEmailShareCount,
     fromScreen,
     returnTo,
     cancelText,
@@ -71,11 +75,16 @@ export default function InvitePage() {
       ),
   });
   const [showCopiedToast, setShowCopiedToast] = useState(false);
+  const [emailShareCount, setEmailShareCount] = useState(initialEmailShareCount);
+  useEffect(() => {
+    setEmailShareCount(initialEmailShareCount);
+  }, [initialEmailShareCount]);
   const copiedToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
   const sendCodeToEmail = useSendCodeToEmail();
   /** Opened from Home code card — normal stack back is fine. Create flow must exit the form stack. */
   const isCreateFlow = fromScreen !== 'home';
+  const canEmailCode = Boolean(email) && emailShareCount < MAX_EMAIL_SHARES;
 
   // Re-share from Home often omits email in the route (list payloads skip it). Fall back to guest book.
   const needsEmailLookup = !emailParam && Boolean(name);
@@ -195,15 +204,28 @@ export default function InvitePage() {
   };
 
   const handleEmailCode = async () => {
-    if (!code || !email) return;
+    if (!code || !email || emailShareCount >= MAX_EMAIL_SHARES) return;
     try {
-      await sendCodeToEmail.mutateAsync({ code, email });
+      const result = await sendCodeToEmail.mutateAsync({ code, email });
+      const nextCount =
+        typeof result?.email_share_count === 'number'
+          ? result.email_share_count
+          : emailShareCount + 1;
+      setEmailShareCount(nextCount);
       Alert.alert('Sent', 'The access code was emailed to the guest.');
     } catch (error) {
+      // 400 = share limit reached — hide the icon so they can't keep retrying.
+      if (errorStatus(error) === 400) {
+        setEmailShareCount(MAX_EMAIL_SHARES);
+        Alert.alert(
+          'Could not email code',
+          'This code has already been emailed the maximum of 3 times.'
+        );
+        return;
+      }
       Alert.alert(
         'Could not email code',
-        getErrorMessage(error)?.trim() ||
-          'This code may have already been emailed the maximum of 3 times.'
+        getErrorMessage(error)?.trim() || 'Please try again later.'
       );
     }
   };
@@ -226,7 +248,7 @@ export default function InvitePage() {
 
       <View className="flex-row items-center justify-between pr-4">
         <Back type="short-arrow" onPress={leaveInvite} />
-        {email ? (
+        {canEmailCode ? (
           <Pressable
             onPress={() => void handleEmailCode()}
             disabled={sendCodeToEmail.isPending}

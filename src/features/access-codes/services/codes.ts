@@ -149,17 +149,22 @@ export const generateCode = async (
   }
 };
 
+export type ShareCodeResponse = {
+  shared: boolean;
+  email_share_count: number;
+};
+
 /** Resend an existing visitor code by email. Server hard-caps at 3 sends per code. */
 export const sendCodeToEmail = async (
-  hashed: string,
-  email?: string | null
-): Promise<{ success?: boolean; message?: string }> => {
+  code: string,
+  _email?: string | null
+): Promise<ShareCodeResponse> => {
   try {
     const api = Api('code');
-    const body: Record<string, unknown> = {};
-    if (email?.trim()) body.email = email.trim();
-    const axiosRes = await api.post(`/codeservice/${hashed}/email`, body);
-    return axiosRes.data;
+    // OpenAPI: POST /codeservice/{code}/share (no body — uses guest_email stored on the code).
+    const hashed = encodeURIComponent(String(code).replace(/\s+/g, '').trim());
+    const axiosRes = await api.post(`/codeservice/${hashed}/share`);
+    return axiosRes.data as ShareCodeResponse;
   } catch (error: unknown) {
     raiseApiError(error, 'Could not send code to email', true);
   }

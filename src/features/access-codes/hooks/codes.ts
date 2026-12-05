@@ -82,6 +82,7 @@ export function useSendCodeToEmail() {
   return useMutation({
     mutationFn: ({ code, email }: { code: string; email?: string | null }) =>
       sendCodeToEmail(code, email),
+    onSuccess: refreshCodes,
   });
 }
 

@@ -90,6 +90,7 @@ export default function HomeWeb() {
                         date: formattedDate,
                         timeframe,
                         email: code.guest_email,
+                        emailShareCount: code.email_share_count,
                       }}
                       variant={gender}
                       timeLeftMinutes={parsed.getTime()}
