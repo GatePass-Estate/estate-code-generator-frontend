@@ -23,6 +23,30 @@ export function normalizePersonName(value: unknown): string {
     .toLowerCase();
 }
 
+/** Role/category labels that must never be persisted or shown as a person name. */
+const VISITOR_ROLE_LABEL_NAMES = new Set([
+  'subordinate',
+  'guest',
+  'visitor',
+  'resident',
+  'security',
+  'guard',
+  'unknown user',
+]);
+
+/** True when a string is a role label (e.g. "Subordinate"), not a person's name. */
+export function isVisitorRoleLabelName(value: unknown): boolean {
+  const normalized = normalizePersonName(value);
+  return Boolean(normalized) && VISITOR_ROLE_LABEL_NAMES.has(normalized);
+}
+
+/** Prefer a real person name; drop role-label fallbacks like "Subordinate" / "Guest". */
+export function sanitizeVisitorPersonName(value: unknown): string {
+  const trimmed = String(value ?? '').trim();
+  if (!trimmed || isVisitorRoleLabelName(trimmed)) return '';
+  return trimmed;
+}
+
 function readFlagFromRecord(record: Record<string, unknown>): boolean | null {
   for (const key of ['is_subordinate', 'isSubordinate', 'subordinate'] as const) {
     if (!(key in record)) continue;

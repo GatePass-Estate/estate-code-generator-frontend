@@ -31,6 +31,7 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     timeframe,
     address,
     email: emailParam,
+    emailShareCount: emailShareCountParam,
     from,
     returnTo: returnToParam,
   } = useLocalSearchParams<{
@@ -40,6 +41,7 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     timeframe?: string | string[];
     address?: string | string[];
     email?: string | string[];
+    emailShareCount?: string | string[];
     from?: string | string[];
     returnTo?: string | string[];
   }>();
@@ -50,6 +52,13 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
   const fromScreen = Array.isArray(from) ? from[0] : from;
   const emailRaw = Array.isArray(emailParam) ? emailParam[0] : emailParam;
   const email = emailRaw?.trim() || '';
+  const emailShareCountRaw = Array.isArray(emailShareCountParam)
+    ? emailShareCountParam[0]
+    : emailShareCountParam;
+  const parsedShareCount = Number.parseInt(emailShareCountRaw ?? '0', 10);
+  const initialEmailShareCount = Number.isFinite(parsedShareCount)
+    ? Math.max(0, parsedShareCount)
+    : 0;
   const returnToRaw = Array.isArray(returnToParam) ? returnToParam[0] : returnToParam;
   const returnTo = returnToRaw === 'upcoming' || returnToRaw === 'active' ? returnToRaw : undefined;
 
@@ -73,6 +82,8 @@ export function useInvite({ onCancelled, onCancelFailed }: Options) {
     timeframe,
     address,
     email,
+    /** How many times this code has already been emailed (server caps at 3). */
+    initialEmailShareCount,
     /** Code as it arrived in the route (web shows it as-is). */
     codeParam,
     /** Code without whitespace (mobile). */

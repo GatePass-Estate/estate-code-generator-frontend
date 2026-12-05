@@ -31,6 +31,7 @@ const CodeItem = ({
             address: `${useUserStore.getState().home_address}, ${useUserStore.getState().estate_name}.`,
             date: formattedDate,
             email: item.guest_email?.trim() || '',
+            emailShareCount: String(item.email_share_count ?? 0),
             from: 'home',
           },
         })

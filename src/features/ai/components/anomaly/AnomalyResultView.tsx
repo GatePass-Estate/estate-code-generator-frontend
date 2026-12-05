@@ -152,7 +152,7 @@ export default function AnomalyResultView({
     page: 1,
   });
 
-  // Labels use only each prediction's own is_subordinate flag — no name matching.
+  // Labels follow API user_type / is_subordinate only (no guest-list or display_name inference).
   const predictions = React.useMemo(
     () => (predictionsData?.predictionsArray ?? []).slice(0, paginationLimit),
     [predictionsData?.predictionsArray, paginationLimit]
