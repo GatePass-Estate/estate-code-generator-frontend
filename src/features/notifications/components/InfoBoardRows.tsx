@@ -91,7 +91,7 @@ export const ActivityRow = memo(function ActivityRow({
           borderColor: '#E30404',
         }}
       >
-        <ActivityIcon type={item.type} />
+        <ActivityIcon type={item.type} metadata={item.metadata} />
 
         <View className="flex-1 px-3">
           <Text
