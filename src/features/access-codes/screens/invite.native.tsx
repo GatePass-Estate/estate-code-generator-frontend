@@ -84,7 +84,6 @@ export default function InvitePage() {
   const sendCodeToEmail = useSendCodeToEmail();
   /** Opened from Home code card — normal stack back is fine. Create flow must exit the form stack. */
   const isCreateFlow = fromScreen !== 'home';
-  const canEmailCode = Boolean(email) && emailShareCount < MAX_EMAIL_SHARES;
 
   // Re-share from Home often omits email in the route (list payloads skip it). Fall back to guest book.
   const needsEmailLookup = !emailParam && Boolean(name);
@@ -128,6 +127,8 @@ export default function InvitePage() {
     }
     return '';
   }, [emailParam, guestsLookupData, name]);
+
+  const canEmailCode = Boolean(email) && emailShareCount < MAX_EMAIL_SHARES;
 
   useEffect(() => {
     return () => {
