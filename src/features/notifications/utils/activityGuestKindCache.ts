@@ -31,23 +31,41 @@ export function rememberActivityGuestKindByName(
 ): void {
   const name = normalizePersonName(visitorName);
   if (!name) return;
-  if (kindByName.get(name) === kind) return;
+  const existing = kindByName.get(name);
+  // Never downgrade a known subordinate to guest (avoids settle-race corruption).
+  if (existing === 'subordinate' && kind === 'guest') return;
+  if (existing === kind) return;
   kindByName.set(name, kind);
   notify();
 }
 
-export function rememberActivityGuestKinds(guests: Guest[]): void {
+/**
+ * Update the map during render without notifying subscribers (avoids
+ * "setState while rendering"). Pair with `notifyActivityGuestKindCache()` in
+ * useLayoutEffect when listeners should refresh.
+ */
+export function seedActivityGuestKinds(guests: Guest[]): boolean {
   let changed = false;
   for (const guest of guests) {
     if (!guest?.id || guest.is_deleted) continue;
     const name = normalizePersonName(guest.guest_name);
     if (!name) continue;
     const kind: ActivityGuestKind = isSubordinateGuest(guest) ? 'subordinate' : 'guest';
-    if (kindByName.get(name) === kind) continue;
+    const existing = kindByName.get(name);
+    if (existing === 'subordinate' && kind === 'guest') continue;
+    if (existing === kind) continue;
     kindByName.set(name, kind);
     changed = true;
   }
-  if (changed) notify();
+  return changed;
+}
+
+export function notifyActivityGuestKindCache(): void {
+  notify();
+}
+
+export function rememberActivityGuestKinds(guests: Guest[]): void {
+  if (seedActivityGuestKinds(guests)) notify();
 }
 
 export function cachedActivityGuestKind(

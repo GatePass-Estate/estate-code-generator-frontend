@@ -1,14 +1,19 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
+import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
 import {
   cachedActivityGuestKind,
   getActivityGuestKindCacheVersion,
+  notifyActivityGuestKindCache,
   rememberActivityGuestKindByName,
-  rememberActivityGuestKinds,
+  seedActivityGuestKinds,
   subscribeActivityGuestKindCache,
+  type ActivityGuestKind,
 } from '@/src/features/notifications/utils/activityGuestKindCache';
 import { metadataId } from '@/src/features/notifications/utils/notificationDetail';
 import type { NotificationItem } from '@/src/features/notifications/types/notification';
+import { isSubordinateGuest } from '@/src/features/visitors/utils/guestFlags';
+import type { Guest } from '@/src/features/visitors/types/guests';
 
 const PAGE_SIZE = 50;
 
@@ -33,18 +38,37 @@ function copySaysSubordinate(title?: string | null, body?: string | null): boole
   return `${title ?? ''} ${body ?? ''}`.toLowerCase().includes('subordinate');
 }
 
+function flatGuestPages(data: { pages: { items: Guest[] }[] } | undefined): Guest[] {
+  return data?.pages.flatMap((page) => page.items) ?? [];
+}
+
+/** Build name→kind from the pages we already have (subordinates win). */
+function kindsFromGuests(subordinates: Guest[], guests: Guest[]): Map<string, ActivityGuestKind> {
+  const map = new Map<string, ActivityGuestKind>();
+  for (const guest of guests) {
+    if (!guest?.id || guest.is_deleted) continue;
+    const name = normalizePersonName(guest.guest_name);
+    if (!name) continue;
+    map.set(name, isSubordinateGuest(guest) ? 'subordinate' : 'guest');
+  }
+  for (const guest of subordinates) {
+    if (!guest?.id || guest.is_deleted) continue;
+    const name = normalizePersonName(guest.guest_name);
+    if (!name) continue;
+    map.set(name, isSubordinateGuest(guest) ? 'subordinate' : 'guest');
+  }
+  return map;
+}
+
 /**
  * Prefetch the guest book into the activity name→kind cache, and report when
  * arrival rows can render without flashing "Visitor" → "Subordinate".
  *
- * Readiness only needs the subordinates list: anyone not found there is treated
- * as a guest once paging finishes.
+ * Query pages are seeded into the cache during render (before children paint),
+ * so list titles never read a stale empty cache on the first ready frame.
  */
 export function useActivityGuestKindIndex(enabled: boolean, activities: NotificationItem[] = []) {
-  const cacheVersion = useSyncExternalStore(
-    subscribeActivityGuestKindCache,
-    getActivityGuestKindCacheVersion
-  );
+  useSyncExternalStore(subscribeActivityGuestKindCache, getActivityGuestKindCacheVersion);
 
   const {
     data: subordinateData,
@@ -68,6 +92,22 @@ export function useActivityGuestKindIndex(enabled: boolean, activities: Notifica
     filters: { is_subordinate: false },
   });
 
+  const subordinateItems = useMemo(() => flatGuestPages(subordinateData), [subordinateData]);
+  const guestItems = useMemo(() => flatGuestPages(guestData), [guestData]);
+  const kindsFromQueries = useMemo(
+    () => kindsFromGuests(subordinateItems, guestItems),
+    [subordinateItems, guestItems]
+  );
+
+  // Seed the module cache during render so ActivityRow's displayActivityTitle
+  // sees subordinate kinds on the same commit that flips isReady.
+  const seededRef = useRef<string>('');
+  const seedKey = `${subordinateItems.length}:${guestItems.length}:${subordinateData?.pages.length ?? 0}:${guestData?.pages.length ?? 0}`;
+  if (enabled && seedKey !== seededRef.current && (subordinateItems.length || guestItems.length)) {
+    seededRef.current = seedKey;
+    seedActivityGuestKinds([...subordinateItems, ...guestItems]);
+  }
+
   useEffect(() => {
     if (!enabled) return;
     if (subordinateHasNextPage && !subordinateFetchingNextPage && !subordinateError) {
@@ -89,15 +129,20 @@ export function useActivityGuestKindIndex(enabled: boolean, activities: Notifica
     }
   }, [enabled, guestHasNextPage, guestFetchingNextPage, guestError, guestData, fetchNextGuestPage]);
 
-  useEffect(() => {
-    const items = [
-      ...(subordinateData?.pages.flatMap((page) => page.items) ?? []),
-      ...(guestData?.pages.flatMap((page) => page.items) ?? []),
-    ];
-    if (items.length) rememberActivityGuestKinds(items);
-  }, [subordinateData, guestData]);
+  useLayoutEffect(() => {
+    // Notify list rows after paint-phase seeding from other screens / modal lookups.
+    notifyActivityGuestKindCache();
+  }, [seedKey]);
 
-  const unresolvedArrivalNames = useMemo(() => {
+  const subordinatesSettled =
+    !enabled ||
+    subordinateError ||
+    (!subordinatePending &&
+      !subordinateFetchingNextPage &&
+      !subordinateHasNextPage &&
+      (subordinateError || subordinateData != null));
+
+  const arrivalNamesNeedingKind = useMemo(() => {
     const names: string[] = [];
     for (const item of activities) {
       if (item.type !== 'GUEST_CODE_USED') continue;
@@ -105,30 +150,35 @@ export function useActivityGuestKindIndex(enabled: boolean, activities: Notifica
       if (copySaysSubordinate(item.title, item.body)) continue;
       const name = metadataId(item.metadata, 'visitor_name');
       if (!name) continue;
-      if (cachedActivityGuestKind(name) != null) continue;
       names.push(name);
     }
     return names;
-    // cacheVersion invalidates when kinds are learned mid-fetch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional cache bump
-  }, [activities, cacheVersion]);
+  }, [activities]);
 
-  const subordinatesSettled =
-    !enabled ||
-    subordinateError ||
-    (!subordinatePending && !subordinateFetchingNextPage && !subordinateHasNextPage);
+  const resolveKind = (visitorName: string): ActivityGuestKind | null => {
+    const cached = cachedActivityGuestKind(visitorName);
+    if (cached) return cached;
+    return kindsFromQueries.get(normalizePersonName(visitorName)) ?? null;
+  };
 
-  // After the full subordinates list is in, anyone still unknown is not a subordinate.
-  useEffect(() => {
-    if (!subordinatesSettled || unresolvedArrivalNames.length === 0) return;
-    for (const name of unresolvedArrivalNames) {
-      if (cachedActivityGuestKind(name) == null) {
+  useLayoutEffect(() => {
+    if (!subordinatesSettled) return;
+    for (const name of arrivalNamesNeedingKind) {
+      if (resolveKind(name) == null) {
         rememberActivityGuestKindByName(name, 'guest');
       }
     }
-  }, [subordinatesSettled, unresolvedArrivalNames]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- resolveKind is render-local
+  }, [subordinatesSettled, arrivalNamesNeedingKind, kindsFromQueries]);
 
-  const isReady = !enabled || unresolvedArrivalNames.length === 0 || subordinatesSettled;
+  const isReady =
+    !enabled ||
+    arrivalNamesNeedingKind.every((name) => {
+      if (resolveKind(name) != null) return true;
+      // Keep showing the loader until subordinates finish loading — never paint
+      // "Visitor arrived" for someone who might still be on a later page.
+      return subordinatesSettled;
+    });
 
   return { isReady };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import ActivityIcon from '@/src/features/notifications/components/ActivityIcon';
@@ -13,7 +13,7 @@ import {
 } from '@/src/features/notifications/utils/activityDisplay';
 import {
   cachedActivityGuestKind,
-  rememberActivityGuestKinds,
+  seedActivityGuestKinds,
 } from '@/src/features/notifications/utils/activityGuestKindCache';
 import {
   formatFullTimestamp,
@@ -58,25 +58,33 @@ export default function ActivityDetailModal({
   const lookupPending = lookupEnabled && (lookup.isLoading || lookup.isFetching);
   const lookupItems = useMemo(() => lookup.data?.items ?? [], [lookup.data?.items]);
 
-  useEffect(() => {
-    if (lookupItems.length) rememberActivityGuestKinds(lookupItems);
-  }, [lookupItems]);
+  // Seed during render so title / CTA match before paint (no guest→subordinate flicker).
+  const seededLookup = useRef<string>('');
+  if (lookupItems.length) {
+    const key = lookupItems.map((guest) => guest.id).join(',');
+    if (key !== seededLookup.current) {
+      seededLookup.current = key;
+      seedActivityGuestKinds(lookupItems);
+    }
+  }
 
   const bookKind = useMemo<'guest' | 'subordinate' | null>(() => {
     if (!visitorName) return null;
 
-    const cached = cachedActivityGuestKind(visitorName);
-    if (cached) return cached;
-
     const needle = normalizePersonName(visitorName);
     if (!needle) return null;
 
+    // Prefer the live lookup / remembered book over a possibly stale cache entry.
     const remembered = [...listRememberedSubordinates(), ...listRememberedGuests()];
     for (const guest of [...lookupItems, ...remembered]) {
       if (!guest?.id || guest.is_deleted) continue;
       if (normalizePersonName(guest.guest_name) !== needle) continue;
       return isSubordinateGuest(guest) ? 'subordinate' : 'guest';
     }
+
+    const cached = cachedActivityGuestKind(visitorName);
+    if (cached) return cached;
+
     return null;
   }, [lookupItems, visitorName]);
 
