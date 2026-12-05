@@ -123,7 +123,7 @@ export default function ActivityDetailModal({
         {/* Swallow taps inside the card so only the backdrop closes it. */}
         <Pressable className="w-full rounded-[24px] bg-white px-5 py-6" onPress={() => {}}>
           <View className="flex-row items-center gap-3">
-            <ActivityIcon type={activity.type} size={22} />
+            <ActivityIcon type={activity.type} size={22} metadata={activity.metadata} />
             <Text className="flex-1 text-[#0A1F29] font-ubuntu-semibold text-lg">
               {displayActivityTitle(activity, { isSubordinate })}
             </Text>
