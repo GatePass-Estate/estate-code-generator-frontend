@@ -155,10 +155,7 @@ export type ShareCodeResponse = {
 };
 
 /** Resend an existing visitor code by email. Server hard-caps at 3 sends per code. */
-export const sendCodeToEmail = async (
-  code: string,
-  _email?: string | null
-): Promise<ShareCodeResponse> => {
+export const sendCodeToEmail = async (code: string): Promise<ShareCodeResponse> => {
   try {
     const api = Api('code');
     // OpenAPI: POST /codeservice/{code}/share (no body — uses guest_email stored on the code).

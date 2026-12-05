@@ -80,8 +80,7 @@ export function useGenerateCode() {
 
 export function useSendCodeToEmail() {
   return useMutation({
-    mutationFn: ({ code, email }: { code: string; email?: string | null }) =>
-      sendCodeToEmail(code, email),
+    mutationFn: (code: string) => sendCodeToEmail(code),
     onSuccess: refreshCodes,
   });
 }

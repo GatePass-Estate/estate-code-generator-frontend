@@ -207,7 +207,7 @@ export default function InvitePage() {
   const handleEmailCode = async () => {
     if (!code || !email || emailShareCount >= MAX_EMAIL_SHARES) return;
     try {
-      const result = await sendCodeToEmail.mutateAsync({ code, email });
+      const result = await sendCodeToEmail.mutateAsync(code);
       const nextCount =
         typeof result?.email_share_count === 'number'
           ? result.email_share_count
