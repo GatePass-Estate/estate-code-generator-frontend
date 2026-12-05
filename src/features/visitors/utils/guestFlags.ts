@@ -84,7 +84,25 @@ export function readSubordinateFlag(raw: unknown): boolean | null {
 
 /** Treat common API truthy encodings as subordinate. */
 export function coerceSubordinateFlag(value: unknown): boolean {
-  return value === true || value === 1 || value === 'true' || value === 'True' || value === '1';
+  if (value === true || value === 1) return true;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'true' || normalized === '1' || normalized === 'yes';
+  }
+  return false;
+}
+
+/** True/false when the value is an explicit boolean-like encoding; null when absent/unknown. */
+export function coerceExplicitSubordinateFlag(value: unknown): boolean | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'boolean') return value;
+  if (value === 1 || value === 0) return value === 1;
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1' || normalized === 'yes') return true;
+    if (normalized === 'false' || normalized === '0' || normalized === 'no') return false;
+  }
+  return null;
 }
 
 /**

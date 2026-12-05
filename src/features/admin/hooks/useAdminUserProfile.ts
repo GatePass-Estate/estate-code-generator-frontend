@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useGoBack } from '@/src/shared/hooks/useGoBack';
 import { errorStatus, userFacingError } from '@/src/shared/services/api/errors';
@@ -171,15 +171,8 @@ export function useAdminUserProfile(routeUserId: string | string[] | undefined) 
     viewerUserId,
   });
 
-  // The ID section opens for residents, once per profile load.
-  const [identificationExpanded, setIdentificationExpanded] = useState(true);
-  const expandedInitFor = useRef<string | null>(null);
-  const loadedRole = !loading && !error ? userData.role : undefined;
-  useEffect(() => {
-    if (!loadedRole || expandedInitFor.current === userId) return;
-    expandedInitFor.current = userId;
-    setIdentificationExpanded(loadedRole === 'resident');
-  }, [loadedRole, userId]);
+  // Collapsed by default; the admin expands when they need to review the ID.
+  const [identificationExpanded, setIdentificationExpanded] = useState(false);
 
   const picture = useProfileDocument(userId, 'profile_picture', permissions.isVerifiedProfile);
   const identification = useProfileDocument(

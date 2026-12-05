@@ -2,6 +2,11 @@ import type { Href } from 'expo-router';
 import { canViewBilling } from '@/src/features/billing/utils/billing';
 import { ADMIN_ROLES, USER_HOME_ROLES } from '@/src/features/auth/utils/roleRoutes';
 import {
+  GUEST_HISTORY_CTA,
+  SUBORDINATE_HISTORY_CTA,
+} from '@/src/features/notifications/utils/activityDisplay';
+import { cachedActivityGuestKind } from '@/src/features/notifications/utils/activityGuestKindCache';
+import {
   ANOMALY_NOTIFICATION_TYPE,
   anomalyRoute,
   metadataId,
@@ -41,6 +46,7 @@ function metadataFlag(metadata: Metadata, key: string): boolean {
   return false;
 }
 
+/** Notification title/body often names the kind when metadata omits `is_subordinate`. */
 function mentionsSubordinate(context?: ActivityContext): boolean {
   const text = `${context?.title ?? ''} ${context?.body ?? ''}`.toLowerCase();
   return text.includes('subordinate');
@@ -112,10 +118,12 @@ export function activityTarget(
     // `code_id` is the guest code's hashed code, which is what the history detail is keyed by.
     const codeId = metadataId(metadata, 'code_id');
     const name = metadataId(metadata, 'visitor_name');
+    // Prefer the metadata flag; guest-book cache / notification copy fill gaps.
     const isSubordinate =
       metadataFlag(metadata, 'is_subordinate') ||
       metadataFlag(metadata, 'isSubordinate') ||
       metadataFlag(metadata, 'subordinate') ||
+      cachedActivityGuestKind(name) === 'subordinate' ||
       mentionsSubordinate(context);
     return {
       href: codeId
@@ -124,7 +132,7 @@ export function activityTarget(
             params: name ? { codeId, name } : { codeId },
           }
         : '/user/history',
-      label: isSubordinate ? 'View subordinate history' : 'View guest history',
+      label: isSubordinate ? SUBORDINATE_HISTORY_CTA : GUEST_HISTORY_CTA,
     };
   }
 

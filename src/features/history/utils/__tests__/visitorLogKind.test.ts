@@ -1,7 +1,10 @@
 import {
   enrichVisitorLogsWithSubordinateNames,
+  excludeGuestIdentitiesFromVisitorLogs,
   normalizePersonName,
   normalizeVisitorLogEntry,
+  normalizeVisitorLogEntryForList,
+  readExplicitVisitorLogSubordinateFlag,
   readVisitorLogSubordinateFlag,
   subordinateGuestNameSet,
   unwrapVisitorLogListPayload,
@@ -30,8 +33,16 @@ describe('visitorLogKind', () => {
     expect(readVisitorLogSubordinateFlag({ is_subordinate: true })).toBe(true);
     expect(readVisitorLogSubordinateFlag({ isSubordinate: 'true' })).toBe(true);
     expect(readVisitorLogSubordinateFlag({ subordinate: 1 })).toBe(true);
+    expect(readVisitorLogSubordinateFlag({ is_subordinate: ' YES ' })).toBe(true);
     expect(readVisitorLogSubordinateFlag({ is_subordinate: false })).toBe(false);
     expect(readVisitorLogSubordinateFlag({})).toBe(false);
+  });
+
+  it('distinguishes omitted flags from explicit false', () => {
+    expect(readExplicitVisitorLogSubordinateFlag({})).toBeNull();
+    expect(readExplicitVisitorLogSubordinateFlag({ is_subordinate: false })).toBe(false);
+    expect(readExplicitVisitorLogSubordinateFlag({ is_subordinate: '0' })).toBe(false);
+    expect(readExplicitVisitorLogSubordinateFlag({ is_subordinate: true })).toBe(true);
   });
 
   it('reads nested guest/code subordinate flags', () => {
@@ -70,17 +81,95 @@ describe('visitorLogKind', () => {
     expect(result.items[0].is_subordinate).toBe(true);
   });
 
-  it('uses the request subordinate filter as a fallback when rows omit the flag', () => {
+  it('inherits the estate list filter only when the row omits the flag', () => {
+    expect(
+      normalizeVisitorLogEntryForList({ id: '1', visitor_fullname: 'Ada' }, true).is_subordinate
+    ).toBe(true);
+    expect(
+      normalizeVisitorLogEntryForList(
+        { id: '2', visitor_fullname: 'Bea', is_subordinate: false },
+        true
+      ).is_subordinate
+    ).toBe(false);
+  });
+
+  it('drops guests from a mixed subordinate-filtered estate list', () => {
     const result = unwrapVisitorLogListPayload(
       {
         data: {
-          items: [{ id: '1', visitor_fullname: 'Ada' }],
+          items: [
+            { id: 'g1', visitor_fullname: 'Guest', is_subordinate: false },
+            { id: 's1', visitor_fullname: 'Sub', is_subordinate: true },
+            { id: 's2', visitor_fullname: 'Omitted' },
+          ],
         },
       },
       { is_subordinate: true }
     );
-    expect(result.items[0].is_subordinate).toBe(true);
+    expect(result.items.map((item) => item.id)).toEqual(['s1', 's2']);
+    expect(result.items.every((item) => item.is_subordinate)).toBe(true);
     expect(visitorAccessKindLabel(result.items[0])).toBe('Subordinate');
+    expect(visitorAccessKindLabel(result.items[1])).toBe('Subordinate');
+  });
+
+  it('never promotes explicit guests when a subordinate filter returns only false rows', () => {
+    const result = unwrapVisitorLogListPayload(
+      {
+        data: {
+          items: [
+            { id: 'g1', visitor_fullname: 'John Klause', is_subordinate: false },
+            { id: 'g2', visitor_fullname: 'Other Guest', is_subordinate: false },
+          ],
+        },
+      },
+      { is_subordinate: true }
+    );
+    expect(result.items).toEqual([]);
+  });
+
+  it('keeps true and omitted rows on a mixed subordinate-filtered page, drops explicit guests', () => {
+    const result = unwrapVisitorLogListPayload(
+      {
+        data: {
+          items: [
+            { id: 's1', visitor_fullname: 'Sam' },
+            { id: 'g1', visitor_fullname: 'John Klause', is_subordinate: false },
+            { id: 's2', visitor_fullname: 'Sue', is_subordinate: true },
+          ],
+        },
+      },
+      { is_subordinate: true }
+    );
+    expect(result.items.map((item) => item.id)).toEqual(['s1', 's2']);
+    expect(result.items.every((item) => item.is_subordinate)).toBe(true);
+  });
+
+  it('drops subordinates from a mixed guest-filtered estate list', () => {
+    const result = unwrapVisitorLogListPayload(
+      {
+        data: {
+          items: [
+            { id: 'g1', visitor_fullname: 'Guest', is_subordinate: false },
+            { id: 's1', visitor_fullname: 'Sub', is_subordinate: true },
+            { id: 'g2', visitor_fullname: 'Omitted' },
+          ],
+        },
+      },
+      { is_subordinate: false }
+    );
+    expect(result.items.map((item) => item.id)).toEqual(['g1', 'g2']);
+    expect(result.items.every((item) => item.is_subordinate === false)).toBe(true);
+    expect(visitorAccessKindLabel(result.items[0])).toBe('Guest');
+  });
+
+  it('does not stamp subordinate on unfiltered lists when the flag is omitted', () => {
+    const result = unwrapVisitorLogListPayload({
+      data: {
+        items: [{ id: '1', visitor_fullname: 'Ada' }],
+      },
+    });
+    expect(result.items[0].is_subordinate).toBe(false);
+    expect(visitorAccessKindLabel(result.items[0])).toBe('Guest');
   });
 
   it('normalizes person names for matching', () => {
@@ -98,21 +187,56 @@ describe('visitorLogKind', () => {
     expect(names.has('gone')).toBe(false);
   });
 
-  it('enriches visitor logs missing the flag when the name is on the subordinate list', () => {
+  it('does not promote guests to subordinate by name matching', () => {
     const enriched = enrichVisitorLogsWithSubordinateNames(
       [baseLog({ visitor_fullname: 'Ada Lovelace', is_subordinate: false })],
       new Set(['ada lovelace'])
+    );
+    expect(enriched[0].is_subordinate).toBe(false);
+    expect(visitorAccessKindLabel(enriched[0])).toBe('Guest');
+  });
+
+  it('keeps explicit subordinate flags after enrichment', () => {
+    const enriched = enrichVisitorLogsWithSubordinateNames(
+      [baseLog({ visitor_fullname: 'Ada Lovelace', is_subordinate: true })],
+      new Set()
     );
     expect(enriched[0].is_subordinate).toBe(true);
     expect(visitorAccessKindLabel(enriched[0])).toBe('Subordinate');
   });
 
-  it('leaves unmatched visitors labelled as guests', () => {
-    const enriched = enrichVisitorLogsWithSubordinateNames(
-      [baseLog({ visitor_fullname: 'Someone Else' })],
-      new Set(['ada lovelace'])
-    );
-    expect(enriched[0].is_subordinate).toBe(false);
-    expect(visitorAccessKindLabel(enriched[0])).toBe('Guest');
+  it('strips guest identities out of subordinate history rows', () => {
+    const guests = [baseLog({ id: 'g1', hashed_code: 'GUEST1', visitor_fullname: 'John Klause' })];
+    const subordinates = [
+      baseLog({
+        id: 'g1',
+        hashed_code: 'GUEST1',
+        visitor_fullname: 'John Klause',
+        is_subordinate: true,
+      }),
+      baseLog({
+        id: 's1',
+        hashed_code: 'SUB1',
+        visitor_fullname: 'Jessy Doe',
+        is_subordinate: true,
+      }),
+      baseLog({
+        id: 's2',
+        hashed_code: 'SUB2',
+        visitor_fullname: 'Primidac001',
+        is_subordinate: true,
+      }),
+    ];
+    expect(
+      excludeGuestIdentitiesFromVisitorLogs(subordinates, guests).map((row) => row.id)
+    ).toEqual(['s1', 's2']);
+  });
+
+  it('allows an empty subordinate list when every row is a known guest', () => {
+    const rows = [
+      baseLog({ id: '1', hashed_code: 'A', visitor_fullname: 'Ada' }),
+      baseLog({ id: '2', hashed_code: 'B', visitor_fullname: 'Bea' }),
+    ];
+    expect(excludeGuestIdentitiesFromVisitorLogs(rows, rows)).toEqual([]);
   });
 });

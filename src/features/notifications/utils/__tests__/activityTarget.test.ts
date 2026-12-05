@@ -1,5 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 import { activityTarget } from '@/src/features/notifications/utils/activityTarget';
+import {
+  clearActivityGuestKindCache,
+  rememberActivityGuestKinds,
+} from '@/src/features/notifications/utils/activityGuestKindCache';
 import { anomalyRoute, metadataId } from '@/src/features/notifications/utils/notificationDetail';
 import type { UserRolesType } from '@/src/shared/types/general';
 
@@ -144,7 +148,7 @@ describe('activityTarget', () => {
         )
       ).toEqual({
         href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
-        label: 'View subordinate history',
+        label: 'View subordinates history',
       });
     });
 
@@ -152,11 +156,49 @@ describe('activityTarget', () => {
       expect(
         activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'Ada' }, 'resident', {
           title: 'Subordinate code used',
-          body: 'View subordinate history for Ada.',
+          body: 'Your subordinate Ada was granted access.',
         })
       ).toEqual({
         href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
-        label: 'View subordinate history',
+        label: 'View subordinates history',
+      });
+    });
+
+    it('uses subordinate wording when the guest-book cache already knows the person', () => {
+      clearActivityGuestKindCache();
+      rememberActivityGuestKinds([
+        {
+          id: 'g1',
+          guest_name: 'Jessy Doe',
+          is_subordinate: true,
+          is_deleted: false,
+        } as never,
+      ]);
+      expect(
+        activityTarget(
+          'GUEST_CODE_USED',
+          { code_id: 'abc123', visitor_name: 'Jessy Doe' },
+          'resident'
+        )
+      ).toEqual({
+        href: {
+          pathname: '/code-history/[codeId]',
+          params: { codeId: 'abc123', name: 'Jessy Doe' },
+        },
+        label: 'View subordinates history',
+      });
+      clearActivityGuestKindCache();
+    });
+
+    it('keeps guest wording when the copy does not mention subordinate', () => {
+      expect(
+        activityTarget('GUEST_CODE_USED', { code_id: 'abc123', visitor_name: 'Ada' }, 'resident', {
+          title: 'Guest code used',
+          body: 'Your guest Ada was granted access.',
+        })
+      ).toEqual({
+        href: { pathname: '/code-history/[codeId]', params: { codeId: 'abc123', name: 'Ada' } },
+        label: 'View guest history',
       });
     });
 

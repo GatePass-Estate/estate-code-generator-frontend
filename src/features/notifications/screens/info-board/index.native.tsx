@@ -11,6 +11,7 @@ import ConfirmSheet from '@/src/features/notifications/components/ConfirmSheet';
 import { ActivityRow, BroadcastRow } from '@/src/features/notifications/components/InfoBoardRows';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { EmptyListMessage, LIST_EMPTY_TOP } from '@/src/shared/components/lists/ListStates';
+import { useActivityGuestKindIndex } from '@/src/features/notifications/hooks/useActivityGuestKindIndex';
 import { useInfoBoardScreen } from '@/src/features/notifications/hooks/useInfoBoardScreen';
 import { requestedInfoBoardTab } from '@/src/features/notifications/utils/pushTarget';
 
@@ -54,6 +55,11 @@ export default function InfoBoardScreen() {
     notificationId: params.notificationId,
   });
 
+  // Warm the guest-book name→kind cache; hold the Activities list until kinds are known
+  // so subordinate arrivals never flash "Visitor arrived" first.
+  const { isReady: activityKindsReady } = useActivityGuestKindIndex(!isMessages, activities);
+  const showActivityLoader = loading || (!isMessages && !activityKindsReady);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaView style={[sharedStyles.container, { backgroundColor: '#F6F7F7' }]}>
@@ -77,7 +83,7 @@ export default function InfoBoardScreen() {
           content. The switch itself is synchronous — nothing awaits data.
         */}
         <Animated.View key={tab} entering={FadeIn.duration(160)} style={{ flex: 1 }}>
-          {loading ? (
+          {showActivityLoader ? (
             <View className="items-center py-14">
               <CircleLoader size={32} />
             </View>
@@ -128,7 +134,7 @@ export default function InfoBoardScreen() {
           )}
         </Animated.View>
 
-        {hasItems && (
+        {hasItems && (isMessages || activityKindsReady) && (
           <Pressable
             onPress={() => setConfirmClear(true)}
             disabled={busy}
