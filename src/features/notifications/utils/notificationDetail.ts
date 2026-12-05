@@ -36,6 +36,11 @@ function humanize(value: string): string {
   return normalised.charAt(0).toUpperCase() + normalised.slice(1);
 }
 
+export type MetadataRowsOptions = {
+  /** Overrides the default "Visitor" label for `visitor_name` (e.g. "Subordinate"). */
+  visitorLabel?: string;
+};
+
 /**
  * Turns a notification's metadata into labelled rows for the detail modal.
  *
@@ -43,17 +48,23 @@ function humanize(value: string): string {
  * id in a name-shaped field (`requester_name`), and showing that to the user is
  * worse than showing nothing.
  */
-export function metadataRows(metadata?: Record<string, unknown> | null): DetailRow[] {
+export function metadataRows(
+  metadata?: Record<string, unknown> | null,
+  options?: MetadataRowsOptions
+): DetailRow[] {
   if (!metadata) return [];
 
   const rows: DetailRow[] = [];
 
-  for (const { key, label } of DISPLAY_KEYS) {
+  for (const { key, label: defaultLabel } of DISPLAY_KEYS) {
     const raw = metadata[key];
     if (raw === null || raw === undefined) continue;
 
     const value = String(raw).trim();
     if (!value || UUID_RE.test(value)) continue;
+
+    const label =
+      key === 'visitor_name' && options?.visitorLabel ? options.visitorLabel : defaultLabel;
 
     if (key === 'device_name') {
       rows.push({ label, value: friendlyDeviceName(value) });

@@ -95,7 +95,44 @@ export async function getEstateVisitorLogs(
   try {
     const api = Api('code');
     const axiosRes = await api.get(`/codeservice/visitorlog/user${buildQuery(params)}`);
-    return normalizeVisitorLogResponse(axiosRes.data, params);
+    // Temporary debug for Community History guest/subordinate tabs.
+    const rawItems = (() => {
+      const root = axiosRes.data;
+      const nested =
+        root && typeof root === 'object' && root.data && typeof root.data === 'object'
+          ? root.data
+          : root;
+      const items = nested?.items ?? nested?.results ?? nested?.data;
+      return Array.isArray(items) ? items : [];
+    })();
+    console.log('[Community History] GET /codeservice/visitorlog/user', {
+      params,
+      query: buildQuery(params),
+      rawFlags: rawItems.map(
+        (item: { id?: string; visitor_fullname?: string; is_subordinate?: unknown }) => ({
+          id: item?.id,
+          name: item?.visitor_fullname,
+          is_subordinate: item?.is_subordinate,
+        })
+      ),
+      raw: axiosRes.data,
+    });
+    const normalized = normalizeVisitorLogResponse(axiosRes.data, params);
+    console.log('[Community History] normalized visitorlog/user', {
+      params,
+      total: normalized.total,
+      page: normalized.page,
+      items: normalized.items.map((item) => ({
+        id: item.id,
+        visitor_fullname: item.visitor_fullname,
+        is_subordinate: item.is_subordinate,
+        hashed_code: item.hashed_code,
+        relationship_with_resident: item.relationship_with_resident,
+        resident_fullname: item.resident_fullname,
+        visit_time: item.visit_time,
+      })),
+    });
+    return normalized;
   } catch (error: unknown) {
     raiseApiError(error, 'Could not fetch guest history', true);
   }

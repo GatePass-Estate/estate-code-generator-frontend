@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import SwipeableRow from '@/src/features/notifications/components/SwipeableRow';
 import ActivityIcon from '@/src/features/notifications/components/ActivityIcon';
@@ -8,6 +8,11 @@ import {
   priorityStyle,
   relativeTime,
 } from '@/src/features/notifications/utils/broadcastStyle';
+import { displayActivityTitle } from '@/src/features/notifications/utils/activityDisplay';
+import {
+  getActivityGuestKindCacheVersion,
+  subscribeActivityGuestKindCache,
+} from '@/src/features/notifications/utils/activityGuestKindCache';
 import type { BroadcastItem } from '@/src/features/notifications/types/broadcast';
 import type { NotificationItem } from '@/src/features/notifications/types/notification';
 
@@ -67,6 +72,8 @@ export const ActivityRow = memo(function ActivityRow({
   onRemove: (id: string) => void;
 }) {
   const alert = isAlertNotification(item.type);
+  // Re-render when the guest-book cache learns this visitor is a subordinate.
+  useSyncExternalStore(subscribeActivityGuestKindCache, getActivityGuestKindCacheVersion);
 
   return (
     <SwipeableRow
@@ -92,7 +99,7 @@ export const ActivityRow = memo(function ActivityRow({
             style={{ fontFamily: item.is_read ? 'Inter_18pt-Light' : 'Inter_18pt-SemiBold' }}
             numberOfLines={1}
           >
-            {item.title}
+            {displayActivityTitle(item)}
           </Text>
         </View>
 

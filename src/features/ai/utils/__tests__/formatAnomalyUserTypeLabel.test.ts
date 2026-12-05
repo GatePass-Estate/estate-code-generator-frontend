@@ -36,7 +36,7 @@ describe('formatAnomalyUserTypeLabel', () => {
     expect(formatAnomalyUserTypeLabel({ role: 'security' })).toBe('Security');
   });
 
-  it('enriches visitor predictions whose name is on the subordinate visit set', () => {
+  it('does not promote visitors to subordinate by name matching', () => {
     const enriched = enrichAnomalyPredictionsWithSubordinateNames(
       [
         {
@@ -57,7 +57,7 @@ describe('formatAnomalyUserTypeLabel', () => {
       ],
       new Set(['ada lovelace'])
     );
-    expect(enriched[0].is_subordinate).toBe(true);
-    expect(formatAnomalyUserTypeLabel(enriched[0])).toBe('Subordinate');
+    expect(enriched[0].is_subordinate).toBe(false);
+    expect(formatAnomalyUserTypeLabel(enriched[0])).toBe('Guest');
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import ScreenLoading from '@/src/shared/components/feedback/ScreenLoading';
 import {
   EmptyListMessage,
@@ -21,6 +21,7 @@ import {
   mapResidentLogToSecurityEntry,
   mapVisitorLogToSecurityEntry,
 } from '@/src/features/history/utils/accessLogMappers';
+import { excludeGuestIdentitiesFromVisitorLogs } from '@/src/features/history/utils/visitorLogKind';
 import {
   useEstateResidentLogsInfinite,
   useEstateVisitorLogsInfinite,
@@ -46,17 +47,22 @@ function HistoryModeTabs({
     { value: 'subordinate', label: 'Subordinate History' },
   ];
   return (
-    <View className="mb-[17px] flex-row flex-wrap justify-center gap-2 self-center px-2">
+    <View className="mb-[17px] flex-row gap-1.5 px-4">
       {options.map((option) => {
         const active = value === option.value;
         return (
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
-            className={`rounded-full px-3 py-2 ${active ? 'bg-[#D7E8F0]' : 'bg-white'}`}
+            className={`min-w-0 flex-1 items-center rounded-full px-1.5 py-2 ${
+              active ? 'bg-[#D7E8F0]' : 'bg-white'
+            }`}
           >
             <Text
-              className={`text-caption font-inter-medium ${
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              className={`text-center text-caption font-inter-medium ${
                 active ? 'text-[#113E55]' : 'text-[#878686]'
               }`}
             >
@@ -126,23 +132,60 @@ export default function AccessLogScreen() {
   const router = useRouter();
   const [mode, setMode] = useState<HistoryMode>('visitor');
   const [refreshing, setRefreshing] = useState(false);
-  const visitorLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'visitor', false);
+  const visitorLogs = useEstateVisitorLogsInfinite(
+    PAGE_SIZE,
+    mode === 'visitor' || mode === 'subordinate',
+    false
+  );
   const subordinateLogs = useEstateVisitorLogsInfinite(PAGE_SIZE, mode === 'subordinate', true);
   const residentLogs = useEstateResidentLogsInfinite(PAGE_SIZE, mode === 'resident');
   const activeQuery =
     mode === 'resident' ? residentLogs : mode === 'subordinate' ? subordinateLogs : visitorLogs;
+
+  const {
+    data: visitorLogsData,
+    hasNextPage: visitorLogsHasNextPage,
+    isFetchingNextPage: visitorLogsFetchingNextPage,
+    isError: visitorLogsError,
+    fetchNextPage: fetchNextVisitorLogsPage,
+  } = visitorLogs;
+
+  useEffect(() => {
+    if (mode !== 'subordinate') return;
+    if (visitorLogsHasNextPage && !visitorLogsFetchingNextPage && !visitorLogsError) {
+      void fetchNextVisitorLogsPage();
+    }
+  }, [
+    mode,
+    visitorLogsHasNextPage,
+    visitorLogsFetchingNextPage,
+    visitorLogsError,
+    visitorLogsData,
+    fetchNextVisitorLogsPage,
+  ]);
+
+  const guestRows = useMemo(
+    () => visitorLogsData?.pages.flatMap((page) => page.items) ?? [],
+    [visitorLogsData]
+  );
+
+  const waitingForGuestExclusion =
+    mode === 'subordinate' && !visitorLogs.isFetched && !visitorLogsError;
+
   const logs = useMemo(() => {
     if (mode === 'visitor') {
-      if (visitorLogs.isError || !visitorLogs.data) return [];
-      return visitorLogs.data.pages
-        .flatMap((page) => page.items)
+      if (visitorLogsError || !visitorLogsData) return [];
+      return guestRows
         .map(mapVisitorLogToSecurityEntry)
         .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
     }
     if (mode === 'subordinate') {
-      if (subordinateLogs.isError || !subordinateLogs.data) return [];
-      return subordinateLogs.data.pages
-        .flatMap((page) => page.items)
+      if (subordinateLogs.isError || !subordinateLogs.data || waitingForGuestExclusion) return [];
+      return excludeGuestIdentitiesFromVisitorLogs(
+        subordinateLogs.data.pages.flatMap((page) => page.items),
+        guestRows
+      )
+        .filter((entry) => entry.is_subordinate === true)
         .map(mapVisitorLogToSecurityEntry)
         .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
     }
@@ -153,14 +196,16 @@ export default function AccessLogScreen() {
       .sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
   }, [
     mode,
-    visitorLogs.data,
-    visitorLogs.isError,
+    guestRows,
+    visitorLogsData,
+    visitorLogsError,
+    waitingForGuestExclusion,
     subordinateLogs.data,
     subordinateLogs.isError,
     residentLogs.data,
     residentLogs.isError,
   ]);
-  const loading = activeQuery.isLoading;
+  const loading = activeQuery.isLoading || waitingForGuestExclusion;
   const { hasNextPage, isFetchingNextPage, fetchNextPage, refetch } = activeQuery;
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();

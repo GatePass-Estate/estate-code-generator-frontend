@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, SectionList, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -24,6 +24,7 @@ import {
   mapVisitorLogToCommunityEntry,
 } from '@/src/features/history/utils/accessLogMappers';
 import { groupLogsByDay } from '@/src/features/history/utils/groupByDay';
+import { excludeGuestIdentitiesFromVisitorLogs } from '@/src/features/history/utils/visitorLogKind';
 import type { CommunityHistoryEntry } from '@/src/features/history/types/accessLogs';
 
 type HistoryTab = 'guest' | 'resident' | 'subordinate';
@@ -86,21 +87,119 @@ export default function CommunityHistoryScreen() {
   const [tab, setTab] = useState<HistoryTab>('guest');
   const [refreshing, setRefreshing] = useState(false);
 
-  const guests = useEstateVisitorLogsInfinite(PAGE_SIZE, tab === 'guest', false);
-  const subordinates = useEstateVisitorLogsInfinite(PAGE_SIZE, tab === 'subordinate', true);
+  // Always load guest + subordinate lists on this screen so Subordinate History can
+  // subtract Guest History identities (API often returns false flags for everyone).
+  const guests = useEstateVisitorLogsInfinite(PAGE_SIZE, true, false);
+  const subordinates = useEstateVisitorLogsInfinite(PAGE_SIZE, true, true);
   const residents = useEstateResidentLogsInfinite(PAGE_SIZE, tab === 'resident');
   const active = tab === 'guest' ? guests : tab === 'subordinate' ? subordinates : residents;
 
+  const {
+    data: guestsData,
+    hasNextPage: guestsHasNextPage,
+    isFetchingNextPage: guestsFetchingNextPage,
+    isError: guestsError,
+    isFetched: guestsFetched,
+    fetchNextPage: fetchNextGuestsPage,
+  } = guests;
+
+  const {
+    data: subordinatesData,
+    hasNextPage: subordinatesHasNextPage,
+    isFetchingNextPage: subordinatesFetchingNextPage,
+    isError: subordinatesError,
+    fetchNextPage: fetchNextSubordinatesPage,
+  } = subordinates;
+
+  useEffect(() => {
+    if (guestsHasNextPage && !guestsFetchingNextPage && !guestsError) {
+      void fetchNextGuestsPage();
+    }
+  }, [guestsHasNextPage, guestsFetchingNextPage, guestsError, guestsData, fetchNextGuestsPage]);
+
+  useEffect(() => {
+    if (subordinatesHasNextPage && !subordinatesFetchingNextPage && !subordinatesError) {
+      void fetchNextSubordinatesPage();
+    }
+  }, [
+    subordinatesHasNextPage,
+    subordinatesFetchingNextPage,
+    subordinatesError,
+    subordinatesData,
+    fetchNextSubordinatesPage,
+  ]);
+
+  const guestRows = useMemo(
+    () => guestsData?.pages.flatMap((page) => page.items) ?? [],
+    [guestsData]
+  );
+  const subordinateSourceRows = useMemo(
+    () => subordinatesData?.pages.flatMap((page) => page.items) ?? [],
+    [subordinatesData]
+  );
+
+  useEffect(() => {
+    if (tab !== 'guest' && tab !== 'subordinate') return;
+    const afterExclusion = excludeGuestIdentitiesFromVisitorLogs(subordinateSourceRows, guestRows);
+    console.log('[Community History] screen data', {
+      tab,
+      guestRowCount: guestRows.length,
+      subordinateSourceCount: subordinateSourceRows.length,
+      afterGuestExclusionCount: afterExclusion.length,
+      guests: guestRows.map((row) => ({
+        id: row.id,
+        name: row.visitor_fullname,
+        is_subordinate: row.is_subordinate,
+      })),
+      subordinatesSource: subordinateSourceRows.map((row) => ({
+        id: row.id,
+        name: row.visitor_fullname,
+        is_subordinate: row.is_subordinate,
+      })),
+      afterExclusion: afterExclusion.map((row) => ({
+        id: row.id,
+        name: row.visitor_fullname,
+        is_subordinate: row.is_subordinate,
+      })),
+    });
+  }, [tab, guestRows, subordinateSourceRows]);
+
+  // Wait for the guest-filtered list before painting Subordinate History so we do not
+  // show guests while guestRows is still empty.
+  const waitingForGuestExclusion = tab === 'subordinate' && !guestsFetched && !guestsError;
+
   const entries = useMemo<CommunityHistoryEntry[]>(() => {
     if (active.isError || !active.data) return [];
-    const items =
-      tab === 'resident'
-        ? residents.data?.pages.flatMap((page) => page.items.map(mapResidentLogToCommunityEntry))
-        : (tab === 'guest' ? guests : subordinates).data?.pages.flatMap((page) =>
-            page.items.map(mapVisitorLogToCommunityEntry)
-          );
-    return [...(items ?? [])].sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
-  }, [active.data, active.isError, guests, residents.data, subordinates, tab]);
+    if (tab === 'resident') {
+      const items =
+        residents.data?.pages.flatMap((page) => page.items.map(mapResidentLogToCommunityEntry)) ??
+        [];
+      return [...items].sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
+    }
+
+    if (tab === 'guest') {
+      const items = guestRows.map(mapVisitorLogToCommunityEntry);
+      return [...items].sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
+    }
+
+    if (waitingForGuestExclusion) return [];
+
+    // Keep server-filtered subordinate rows, then remove anyone who also appears on
+    // Guest History. Prefer empty over showing known guests (e.g. John Klause).
+    const subordinateRows = excludeGuestIdentitiesFromVisitorLogs(subordinateSourceRows, guestRows);
+    const items = subordinateRows.map((entry) =>
+      mapVisitorLogToCommunityEntry({ ...entry, is_subordinate: true })
+    );
+    return [...items].sort((a, b) => compareLogDatesDesc(a.timestamp, b.timestamp));
+  }, [
+    active.data,
+    active.isError,
+    guestRows,
+    residents.data,
+    subordinateSourceRows,
+    tab,
+    waitingForGuestExclusion,
+  ]);
 
   const sections = useMemo(
     () =>
@@ -185,7 +284,7 @@ export default function CommunityHistoryScreen() {
         </ScrollView>
       </View>
 
-      {active.isLoading ? (
+      {active.isLoading || waitingForGuestExclusion ? (
         <ScreenLoading />
       ) : (
         <SectionList

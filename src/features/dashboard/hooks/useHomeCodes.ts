@@ -174,6 +174,8 @@ export function useActiveCodeActions(
         date: formattedDate,
         timeframe,
         address: [home_address, estate_name].filter(Boolean).join(', '),
+        // Same email the create-flow share screen gets, so the mail button still shows on re-share.
+        email: item.guest_email?.trim() || '',
         from: 'home',
       },
     });

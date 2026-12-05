@@ -89,6 +89,7 @@ export default function HomeWeb() {
                         address: `${useUserStore.getState().home_address}, ${useUserStore.getState().estate_name}.`,
                         date: formattedDate,
                         timeframe,
+                        email: code.guest_email,
                       }}
                       variant={gender}
                       timeLeftMinutes={parsed.getTime()}

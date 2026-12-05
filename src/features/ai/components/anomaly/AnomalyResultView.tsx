@@ -28,23 +28,17 @@ import DateRangePickerModal from '@/src/features/ai/components/shared/DateRangeP
 import TimeframeRangeModal from '@/src/features/ai/components/shared/TimeframeRangeModal';
 import { useUserStore } from '@/src/store/userStore';
 import { useAnomalyOverview, useAnomalyPredictions } from '@/src/features/ai/hooks/anomaly';
-import { useEstateVisitorLogsInfinite } from '@/src/features/history/hooks/accessLogs';
 import {
   buildOverviewGauges,
-  enrichAnomalyPredictionsWithSubordinateNames,
   unwrapAnomalyPayload,
   type AnomalyOverviewView,
 } from '@/src/features/ai/utils/anomalyShapes';
-import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { userFacingError } from '@/src/shared/services/api/errors';
 import { AnomalyEvidenceSection } from '@/src/features/ai/components/anomaly/result/AnomalyEvidenceSection';
 import { AnomalyOverviewSection } from '@/src/features/ai/components/anomaly/result/AnomalyOverviewSection';
 import { AnomalySummaryCards } from '@/src/features/ai/components/anomaly/result/AnomalySummaryCards';
 import { AnomalyUserTable } from '@/src/features/ai/components/anomaly/result/AnomalyUserTable';
-
-/** Page size while collecting estate subordinate names for AI labels. */
-const SUBORDINATE_LOOKUP_PAGE_SIZE = 100;
 
 /** True when the server refused because the estate's plan doesn't include the feature. */
 function isEntitlementDenied(err: unknown): boolean {
@@ -158,48 +152,10 @@ export default function AnomalyResultView({
     page: 1,
   });
 
-  // Predictions often omit is_subordinate; match names to estate subordinate visitor logs.
-  const {
-    data: subordinateLogsData,
-    hasNextPage: subordinateLogsHasNextPage,
-    isFetchingNextPage: subordinateLogsFetchingNextPage,
-    isError: subordinateLogsError,
-    fetchNextPage: fetchNextSubordinateLogsPage,
-  } = useEstateVisitorLogsInfinite(
-    SUBORDINATE_LOOKUP_PAGE_SIZE,
-    Boolean(estate_id) && isActive,
-    true
-  );
-
-  React.useEffect(() => {
-    if (subordinateLogsHasNextPage && !subordinateLogsFetchingNextPage && !subordinateLogsError) {
-      void fetchNextSubordinateLogsPage();
-    }
-  }, [
-    subordinateLogsHasNextPage,
-    subordinateLogsFetchingNextPage,
-    subordinateLogsError,
-    subordinateLogsData,
-    fetchNextSubordinateLogsPage,
-  ]);
-
-  const subordinateNames = React.useMemo(() => {
-    const items = subordinateLogsData?.pages.flatMap((page) => page.items) ?? [];
-    const names = new Set<string>();
-    for (const entry of items) {
-      const name = normalizePersonName(entry.visitor_fullname);
-      if (name) names.add(name);
-    }
-    return names;
-  }, [subordinateLogsData]);
-
+  // Labels use only each prediction's own is_subordinate flag — no name matching.
   const predictions = React.useMemo(
-    () =>
-      enrichAnomalyPredictionsWithSubordinateNames(
-        (predictionsData?.predictionsArray ?? []).slice(0, paginationLimit),
-        subordinateNames
-      ),
-    [predictionsData?.predictionsArray, paginationLimit, subordinateNames]
+    () => (predictionsData?.predictionsArray ?? []).slice(0, paginationLimit),
+    [predictionsData?.predictionsArray, paginationLimit]
   );
   const totalPredictionsCount = predictionsData?.totalPredictionsCount || 0;
 

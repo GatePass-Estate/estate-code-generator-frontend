@@ -30,6 +30,8 @@ const CodeItem = ({
             timeframe,
             address: `${useUserStore.getState().home_address}, ${useUserStore.getState().estate_name}.`,
             date: formattedDate,
+            email: item.guest_email?.trim() || '',
+            from: 'home',
           },
         })
       }

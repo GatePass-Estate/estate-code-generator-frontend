@@ -34,13 +34,14 @@ type GuestListFilters = Pick<ListGuestsParams, 'is_subordinate' | 'guest_name' |
 export function useMyGuests(
   page = GUEST_LIST_PAGE,
   limit = GUEST_LIST_LIMIT,
-  options: { refetchInterval?: number | false; filters?: GuestListFilters } = {}
+  options: { refetchInterval?: number | false; filters?: GuestListFilters; enabled?: boolean } = {}
 ) {
   const filters = options.filters;
   return useQuery({
     queryKey: queryKeys.guests.list(page, limit, filters),
     queryFn: () => getMyGuests({ page, limit, ...filters }),
     refetchInterval: options.refetchInterval,
+    enabled: options.enabled ?? true,
   });
 }
 
