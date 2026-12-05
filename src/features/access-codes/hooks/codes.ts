@@ -78,10 +78,36 @@ export function useGenerateCode() {
   });
 }
 
+/** Live code row (guest_email + email_share_count) for the invite / share screen. */
+export function useVisitorCodeDetails(code?: string | null) {
+  const normalized = String(code ?? '')
+    .replace(/\s+/g, '')
+    .trim();
+  return useQuery({
+    queryKey: queryKeys.codes.detail(normalized),
+    queryFn: () => validateCode(normalized),
+    enabled: normalized.length > 0,
+    staleTime: 15_000,
+  });
+}
+
 export function useSendCodeToEmail() {
   return useMutation({
     mutationFn: (code: string) => sendCodeToEmail(code),
-    onSuccess: refreshCodes,
+    onSuccess: (data, code) => {
+      refreshCodes();
+      const normalized = String(code ?? '')
+        .replace(/\s+/g, '')
+        .trim();
+      if (!normalized) return;
+      if (typeof data?.email_share_count === 'number') {
+        queryClient.setQueryData(queryKeys.codes.detail(normalized), (prev: unknown) => {
+          if (!prev || typeof prev !== 'object') return prev;
+          return { ...prev, email_share_count: data.email_share_count };
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.codes.detail(normalized) });
+    },
   });
 }
 

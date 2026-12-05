@@ -44,7 +44,8 @@ export async function getMyCode(id: string): Promise<Codes> {
 export async function validateCode(code: string): Promise<Codes> {
   try {
     const api = Api('code');
-    const axiosRes = await api.get(`/codeservice/${code}`);
+    const hashed = encodeURIComponent(String(code).replace(/\s+/g, '').trim());
+    const axiosRes = await api.get(`/codeservice/${hashed}`);
     const data = axiosRes.data;
 
     return data;
