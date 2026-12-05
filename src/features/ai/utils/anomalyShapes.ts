@@ -83,6 +83,9 @@ export type AnomalyPredictionRow = AnomalyPrediction & {
   user_id?: string;
   role?: string;
   name?: string;
+  visitor_fullname?: string | null;
+  guest_name?: string | null;
+  full_name?: string | null;
   isSubordinate?: boolean;
   subordinate?: boolean;
 };
@@ -93,19 +96,49 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/** Read subordinate flag from flat or nested anomaly prediction / demographic payloads. */
+/** Person name for USER OVERVIEW — trusts API `display_name` (and common aliases). */
+export function anomalyPredictionDisplayName(
+  row: AnomalyPredictionRow | Record<string, unknown> | null | undefined
+): string {
+  if (!row) return 'Unknown User';
+  const record = row as Record<string, unknown>;
+  for (const key of [
+    'display_name',
+    'name',
+    'visitor_fullname',
+    'guest_name',
+    'full_name',
+  ] as const) {
+    const value = String(record[key] ?? '').trim();
+    if (value) return value;
+  }
+  return 'Unknown User';
+}
+
+/**
+ * Subordinate only from API `user_type` / `is_subordinate` (and nested equivalents).
+ * Do not infer from display_name or guest-list name matching — backend owns the type.
+ */
 export function readAnomalySubordinateFlag(
   row: Record<string, unknown> | AnomalyPredictionRow | null | undefined
 ): boolean {
   if (!row) return false;
   const record = row as Record<string, unknown>;
+  const userType = String(record.user_type || record.role || '')
+    .trim()
+    .toLowerCase();
+  if (userType === 'subordinate') return true;
   if (coerceSubordinateFlag(record.is_subordinate ?? record.isSubordinate ?? record.subordinate)) {
     return true;
   }
   for (const key of ['guest', 'visitor', 'user', 'demographic', 'data'] as const) {
     const nested = asRecord(record[key]);
+    if (!nested) continue;
+    const nestedType = String(nested.user_type || nested.role || '')
+      .trim()
+      .toLowerCase();
+    if (nestedType === 'subordinate') return true;
     if (
-      nested &&
       coerceSubordinateFlag(nested.is_subordinate ?? nested.isSubordinate ?? nested.subordinate)
     ) {
       return true;
@@ -122,21 +155,16 @@ export function normalizeAnomalyPredictionRow(raw: unknown): AnomalyPredictionRo
   };
 }
 
-/**
- * Normalize `is_subordinate` from each row's own flag only.
- * Name matching is intentionally not used — guests must not be promoted to subordinates.
- */
+/** Kept for call-site compatibility; predictions follow the API type only (no name enrichment). */
 export function enrichAnomalyPredictionsWithSubordinateNames(
   rows: AnomalyPredictionRow[],
-  _subordinateNames?: Set<string> | Iterable<string>
+  _subordinateNames?: Set<string> | Iterable<string>,
+  _options?: { syncVisitorMembership?: boolean }
 ): AnomalyPredictionRow[] {
-  return rows.map((row) => ({
-    ...row,
-    is_subordinate: readAnomalySubordinateFlag(row),
-  }));
+  return rows.map(normalizeAnomalyPredictionRow);
 }
 
-/** Display label for anomaly result rows: Resident / Subordinate / Guest / Security. */
+/** Display label from API user_type / is_subordinate only. */
 export function formatAnomalyUserTypeLabel(row: {
   user_type?: string | null;
   role?: string | null;

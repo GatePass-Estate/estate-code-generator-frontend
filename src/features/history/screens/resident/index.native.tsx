@@ -14,6 +14,7 @@ import {
   Pressable,
   RefreshControl,
   AppState,
+  Alert,
   type AppStateStatus,
 } from 'react-native';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -37,6 +38,7 @@ import { sharedStyles } from '@/src/shared/theme/styles';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
 import {
   readVisitorLogSubordinateFlag,
+  sanitizeVisitorPersonName,
   visitorAccessKindLabel,
 } from '@/src/features/history/utils/visitorLogKind';
 
@@ -305,10 +307,18 @@ export default function HistoryTabScreen() {
 
   const handleRefresh = useCallback((entry: VisitorLogEntry) => {
     const isSubordinate = readVisitorLogSubordinateFlag(entry);
+    const visitorName = sanitizeVisitorPersonName(entry.visitor_fullname);
+    if (!visitorName) {
+      Alert.alert(
+        'Name required',
+        'This visit has no guest name on file. Add the person from Guests or Subordinates, then generate a new code.'
+      );
+      return;
+    }
     router.push({
       pathname: '/duration',
       params: {
-        visitorName: entry.visitor_fullname || (isSubordinate ? 'Subordinate' : 'Guest'),
+        visitorName,
         relationship: entry.relationship_with_resident || 'other',
         gender: entry.gender || 'prefer_not_to_say',
         isSubordinate: isSubordinate ? 'true' : 'false',
