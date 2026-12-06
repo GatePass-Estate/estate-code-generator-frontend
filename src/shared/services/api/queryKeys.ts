@@ -82,7 +82,6 @@ export const queryKeys = {
     active: (userId: string) => ['codes', 'active', userId] as const,
     upcoming: (userId: string) => ['codes', 'upcoming', userId] as const,
     resident: (userId: string) => ['codes', 'resident', userId] as const,
-    detail: (code: string) => ['codes', 'detail', code] as const,
   },
   accessLogs: {
     all: ['access-logs'] as const,

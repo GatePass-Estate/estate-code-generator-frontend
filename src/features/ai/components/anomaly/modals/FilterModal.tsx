@@ -1,11 +1,19 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import BottomSheet from '@/src/shared/components/feedback/BottomSheet';
+import {
+  ANOMALY_FILTER_GENDERS,
+  ANOMALY_FILTER_SEVERITIES,
+  ANOMALY_FILTER_USER_TYPES,
+  type AnomalyFilterGender,
+  type AnomalyFilterSeverity,
+  type AnomalyFilterUserType,
+} from '@/src/features/ai/utils/anomalyShapes';
 
 /** Display labels kept for callers; API gets lowercase via AnomalyResultView. */
-export type Severity = 'Low' | 'Medium' | 'High';
-export type Gender = 'Female' | 'Male' | 'Prefer not to say';
-export type UserType = 'Guest' | 'Resident';
+export type Severity = AnomalyFilterSeverity;
+export type Gender = AnomalyFilterGender;
+export type UserType = AnomalyFilterUserType;
 
 interface FilterModalProps {
   visible: boolean;
@@ -16,9 +24,9 @@ interface FilterModalProps {
   currentUserType: UserType[];
 }
 
-const SEVERITIES: Severity[] = ['Low', 'Medium', 'High'];
-const GENDERS: Gender[] = ['Female', 'Male', 'Prefer not to say'];
-const USER_TYPES: UserType[] = ['Guest', 'Resident'];
+const SEVERITIES = ANOMALY_FILTER_SEVERITIES;
+const GENDERS = ANOMALY_FILTER_GENDERS;
+const USER_TYPES = ANOMALY_FILTER_USER_TYPES;
 
 function toggleValue<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];

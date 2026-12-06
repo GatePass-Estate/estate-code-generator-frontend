@@ -30,6 +30,7 @@ import { useUserStore } from '@/src/store/userStore';
 import { useAnomalyOverview, useAnomalyPredictions } from '@/src/features/ai/hooks/anomaly';
 import {
   buildOverviewGauges,
+  mapAnomalyFilterParams,
   unwrapAnomalyPayload,
   type AnomalyOverviewView,
 } from '@/src/features/ai/utils/anomalyShapes';
@@ -133,20 +134,11 @@ export default function AnomalyResultView({
     from_date: effectiveFromDate,
     to_date: effectiveToDate,
     // Map display labels → OpenAPI enums (prefer_not_to_say is not a plain toLowerCase).
-    severity:
-      filterSeverity.length > 0
-        ? filterSeverity.map((s) => s.toLowerCase() as 'low' | 'medium' | 'high')
-        : undefined,
-    gender:
-      filterGender.length > 0
-        ? filterGender.map((g) =>
-            g === 'Prefer not to say' ? 'prefer_not_to_say' : g.toLowerCase()
-          )
-        : undefined,
-    user_type:
-      filterUserType.length > 0
-        ? filterUserType.map((u) => u.toLowerCase() as 'guest' | 'resident')
-        : undefined,
+    ...mapAnomalyFilterParams({
+      severity: filterSeverity,
+      gender: filterGender,
+      userType: filterUserType,
+    }),
     sort_order: sortAscending ? 'asc' : 'desc',
     limit: paginationLimit,
     page: 1,
@@ -184,15 +176,24 @@ export default function AnomalyResultView({
     else showAnomalyDenied();
   }, [bootEntitlementDenied, isActive, showAnomalyDenied]);
 
+  const prevActiveRef = useRef(isActive);
   React.useEffect(() => {
-    if (isActive && estate_id) {
+    const becameActive = isActive && !prevActiveRef.current;
+    prevActiveRef.current = isActive;
+    if (becameActive && estate_id) {
       void refetchOverview();
       void refetchPredictions();
     }
   }, [isActive, estate_id, refetchOverview, refetchPredictions]);
 
+  const hasFocusedOnceRef = useRef(false);
   useFocusEffect(
     React.useCallback(() => {
+      // Initial mount already fetches via useQuery (refetchOnMount: 'always'); only refetch on return.
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
       if (isActive && estate_id) {
         void refetchOverview();
         void refetchPredictions();

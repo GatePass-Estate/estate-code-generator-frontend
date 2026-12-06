@@ -20,6 +20,7 @@ import {
 } from '@/src/features/visitors/utils/guestFlags';
 import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
 import { errorStatus, userFacingError } from '@/src/shared/services/api/errors';
+import { useUserStore } from '@/src/store/userStore';
 
 const GUEST_EMAIL_LOOKUP_PAGE = 50;
 /** Server hard-cap for POST /codeservice/{code}/share. */
@@ -81,8 +82,9 @@ export default function InvitePage() {
   /** Opened from Home code card — normal stack back is fine. Create flow must exit the form stack. */
   const isCreateFlow = fromScreen !== 'home';
 
-  // Authoritative guest_email + share count from the code service (share has no body).
-  const codeDetails = useVisitorCodeDetails(code);
+  const userId = useUserStore((s) => s.user_id);
+  // Read-only lookup from active/upcoming code lists — never call validateCode here.
+  const codeDetails = useVisitorCodeDetails(code, userId);
   const codeGuestEmail = codeDetails.data?.guest_email?.trim() || '';
   const codeShareCount =
     typeof codeDetails.data?.email_share_count === 'number'
@@ -142,8 +144,10 @@ export default function InvitePage() {
     return '';
   }, [codeGuestEmail, emailParam, guestsLookupData, name]);
 
-  // POST /share emails guest_email on the code only. Route email is optimistic until details load.
-  const serverConfirmedNoEmail = codeDetails.isSuccess && !codeGuestEmail;
+  // Only hide the mail icon when the server explicitly returned an empty/null guest_email on the code row.
+  const serverConfirmedNoEmail = Boolean(
+    codeDetails.data && 'guest_email' in codeDetails.data && !codeGuestEmail
+  );
   const canEmailCode =
     emailShareCount < MAX_EMAIL_SHARES &&
     !serverConfirmedNoEmail &&

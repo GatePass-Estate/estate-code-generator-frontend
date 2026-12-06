@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage as thrownMessage } from '@/src/shared/services/api/errors';
 import { useValidateCode } from '@/src/features/access-codes/hooks/codes';
 import type { Codes } from '@/src/features/access-codes/types/codes';
@@ -37,12 +37,16 @@ export function useAccessCodeValidation() {
   const [code, setCode] = useState<string[]>([...EMPTY_CODE]);
   const [errorMessage, setErrorMessage] = useState('');
   const [isValidating, setIsValidating] = useState(false);
+  const validatingRef = useRef(false);
   const validateCodeMutation = useValidateCode();
 
   const validate = async (
     entered: string,
     { guard, onStart, errorFallback, onRejected }: ValidateOptions
   ): Promise<CodeValidationOutcome> => {
+    // Synchronous guard prevents rapid double-taps from triggering duplicate gate check-ins.
+    if (validatingRef.current) return { status: 'blocked' };
+
     const reject = onRejected ?? ((_: string, message: string) => setErrorMessage(message));
 
     if (entered.length < ACCESS_CODE_LENGTH) {
@@ -51,6 +55,7 @@ export function useAccessCodeValidation() {
     }
     if (guard && !guard()) return { status: 'blocked' };
 
+    validatingRef.current = true;
     setIsValidating(true);
     setErrorMessage('');
     onStart?.();
@@ -67,6 +72,7 @@ export function useAccessCodeValidation() {
       reject(entered, thrownMessage(err) ?? errorFallback);
       return { status: 'error' };
     } finally {
+      validatingRef.current = false;
       setIsValidating(false);
     }
   };

@@ -9,6 +9,56 @@ import {
 } from '@/src/features/ai/services/anomaly';
 import { coerceSubordinateFlag } from '@/src/features/visitors/utils/guestFlags';
 
+export type AnomalyFilterSeverity = 'Low' | 'Medium' | 'High';
+export type AnomalyFilterGender = 'Female' | 'Male' | 'Prefer not to say';
+export type AnomalyFilterUserType = 'Guest' | 'Resident' | 'Subordinate';
+
+export const ANOMALY_FILTER_SEVERITIES: readonly AnomalyFilterSeverity[] = [
+  'Low',
+  'Medium',
+  'High',
+];
+export const ANOMALY_FILTER_GENDERS: readonly AnomalyFilterGender[] = [
+  'Female',
+  'Male',
+  'Prefer not to say',
+];
+export const ANOMALY_FILTER_USER_TYPES: readonly AnomalyFilterUserType[] = [
+  'Guest',
+  'Resident',
+  'Subordinate',
+];
+
+/** Map anomaly filter UI labels to the backend query enum values. */
+export function mapAnomalyFilterParams({
+  severity,
+  gender,
+  userType,
+}: {
+  severity: readonly AnomalyFilterSeverity[];
+  gender: readonly AnomalyFilterGender[];
+  userType: readonly AnomalyFilterUserType[];
+}): {
+  severity?: ('low' | 'medium' | 'high')[];
+  gender?: string[];
+  user_type?: ('guest' | 'resident' | 'subordinate')[];
+} {
+  return {
+    severity:
+      severity.length > 0
+        ? severity.map((s) => s.toLowerCase() as 'low' | 'medium' | 'high')
+        : undefined,
+    gender:
+      gender.length > 0
+        ? gender.map((g) => (g === 'Prefer not to say' ? 'prefer_not_to_say' : g.toLowerCase()))
+        : undefined,
+    user_type:
+      userType.length > 0
+        ? userType.map((u) => u.toLowerCase() as 'guest' | 'resident' | 'subordinate')
+        : undefined,
+  };
+}
+
 /** Plot and factor rows include the aliases the charts already read. */
 export interface AnomalyPlotPoint {
   feature_name?: string;

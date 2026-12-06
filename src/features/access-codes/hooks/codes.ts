@@ -11,7 +11,46 @@ import {
   sendCodeToEmail,
   validateCode,
 } from '@/src/features/access-codes/services/codes';
+import type { Codes, CodesApiResponse } from '@/src/features/access-codes/types/codes';
 import { queryKeys } from '@/src/shared/services/api/queryKeys';
+
+/** Normalize a hashed code for reliable client-side cache lookups. */
+function normalizeCodeKey(code?: string | null): string {
+  return String(code ?? '')
+    .replace(/\s+/g, '')
+    .trim()
+    .toUpperCase();
+}
+
+/** Find a visitor code in a read-only list response by normalized `hashed_code`. */
+export function findCodeByHash(
+  items: readonly Codes[] | null | undefined,
+  code?: string | null
+): Codes | undefined {
+  const target = normalizeCodeKey(code);
+  if (!target || !items?.length) return undefined;
+  return items.find((item) => normalizeCodeKey(item.hashed_code) === target);
+}
+
+/** Optimistically update `email_share_count` inside cached active/upcoming code lists. */
+export function patchCodeEmailShareCount(
+  prev: unknown,
+  code: string,
+  emailShareCount: number
+): unknown {
+  if (!prev || typeof prev !== 'object') return prev;
+  const response = prev as Partial<CodesApiResponse>;
+  if (!Array.isArray(response.items)) return prev;
+  const target = normalizeCodeKey(code);
+  if (!target) return prev;
+  let changed = false;
+  const nextItems = response.items.map((item) => {
+    if (normalizeCodeKey(item.hashed_code) !== target) return item;
+    changed = true;
+    return { ...item, email_share_count: emailShareCount };
+  });
+  return changed ? { ...response, items: nextItems } : prev;
+}
 
 /** A code change also changes the access logs that list it (e.g. a deleted code is no longer active). */
 function refreshCodes() {
@@ -78,35 +117,40 @@ export function useGenerateCode() {
   });
 }
 
-/** Live code row (guest_email + email_share_count) for the invite / share screen. */
-export function useVisitorCodeDetails(code?: string | null) {
-  const normalized = String(code ?? '')
-    .replace(/\s+/g, '')
-    .trim();
-  return useQuery({
-    queryKey: queryKeys.codes.detail(normalized),
-    queryFn: () => validateCode(normalized),
-    enabled: normalized.length > 0,
-    staleTime: 15_000,
-  });
+/**
+ * Read-only lookup for a visitor code's live metadata (`guest_email`, `email_share_count`)
+ * from the resident's active and upcoming code lists.
+ *
+ * IMPORTANT: Never call `validateCode` (`GET /codeservice/{code}`) here — that endpoint
+ * records a gate check-in, emits arrival notifications, and triggers anomaly detection.
+ */
+export function useVisitorCodeDetails(code?: string | null, userId?: string | null) {
+  const normalized = normalizeCodeKey(code);
+  const enabled = Boolean(normalized && userId);
+  const activeQuery = useActiveCodes(enabled ? userId : null);
+  const activeMatch = findCodeByHash(activeQuery.data?.items, normalized);
+  const needsUpcoming = enabled && !activeMatch;
+  const upcomingQuery = useUpcomingCodes(needsUpcoming ? userId : null);
+  const match = activeMatch ?? findCodeByHash(upcomingQuery.data?.items, normalized);
+
+  return {
+    data: match,
+    isSuccess: Boolean(match),
+    isLoading:
+      enabled && !match && (activeQuery.isLoading || (needsUpcoming && upcomingQuery.isLoading)),
+  };
 }
 
 export function useSendCodeToEmail() {
   return useMutation({
     mutationFn: (code: string) => sendCodeToEmail(code),
     onSuccess: (data, code) => {
-      refreshCodes();
-      const normalized = String(code ?? '')
-        .replace(/\s+/g, '')
-        .trim();
-      if (!normalized) return;
       if (typeof data?.email_share_count === 'number') {
-        queryClient.setQueryData(queryKeys.codes.detail(normalized), (prev: unknown) => {
-          if (!prev || typeof prev !== 'object') return prev;
-          return { ...prev, email_share_count: data.email_share_count };
-        });
+        queryClient.setQueriesData({ queryKey: queryKeys.codes.all }, (prev: unknown) =>
+          patchCodeEmailShareCount(prev, code, data.email_share_count)
+        );
       }
-      void queryClient.invalidateQueries({ queryKey: queryKeys.codes.detail(normalized) });
+      refreshCodes();
     },
   });
 }
