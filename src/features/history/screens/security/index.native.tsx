@@ -27,53 +27,13 @@ import {
   useEstateVisitorLogsInfinite,
 } from '@/src/features/history/hooks/accessLogs';
 import { SecurityHistoryEntry } from '@/src/features/history/types/accessLogs';
+import HistoryModeTabs, {
+  type HistoryMode,
+} from '@/src/features/history/components/HistoryModeTabs';
 import SecurityTabBar from '@/src/features/scanner/components/SecurityTabBar';
-
-type HistoryMode = 'visitor' | 'resident' | 'subordinate';
 
 const PAGE_SIZE = 20;
 const END_REACHED_THRESHOLD = 0.4;
-
-function HistoryModeTabs({
-  value,
-  onChange,
-}: {
-  value: HistoryMode;
-  onChange: (next: HistoryMode) => void;
-}) {
-  const options: { value: HistoryMode; label: string }[] = [
-    { value: 'visitor', label: 'Guest History' },
-    { value: 'resident', label: 'Resident History' },
-    { value: 'subordinate', label: 'Subordinate History' },
-  ];
-  return (
-    <View className="mb-[17px] flex-row gap-1.5 px-4">
-      {options.map((option) => {
-        const active = value === option.value;
-        return (
-          <Pressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            className={`min-w-0 flex-1 items-center rounded-full px-1.5 py-2 ${
-              active ? 'bg-[#D7E8F0]' : 'bg-white'
-            }`}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.72}
-              className={`text-center text-caption font-inter-medium ${
-                active ? 'text-[#113E55]' : 'text-[#878686]'
-              }`}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 const capitalizeWords = (value: string) =>
   value
@@ -98,11 +58,9 @@ const AccessLogCard = ({
       <Text className=" font-inter-regular text-caption text-[#6C6C6C]">Access Code</Text>
     </View>
 
-    <View className="items-start justify-center h-[17px]">
-      <Text className="text-sm font-inter-light text-[#0A1F29] ">
-        {capitalizeWords(entry.name)}
-      </Text>
-    </View>
+    <Text className="text-sm leading-[20px] font-inter-light text-[#0A1F29]">
+      {capitalizeWords(entry.name)}
+    </Text>
 
     <View className=" flex-row items-center justify-between mt-1 ">
       <Text className="text-sm font-inter-light capitalize text-[#6C6C6C]">{entry.category}</Text>
