@@ -15,6 +15,7 @@ type CodeCardProps = {
     date: string;
     timeframe: string;
     email?: string | null;
+    emailShareCount?: number | null;
   };
   variant?: GenderType;
   timeLeftMinutes?: number;
@@ -129,6 +130,7 @@ const CodeCard = ({
                 timeframe: details.timeframe,
                 date: details.date,
                 email: details.email?.trim() || '',
+                emailShareCount: String(details.emailShareCount ?? 0),
                 from: 'home',
               },
             })

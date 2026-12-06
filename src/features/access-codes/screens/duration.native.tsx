@@ -18,6 +18,7 @@ import ToggleSwitch from '@/src/features/access-codes/components/ToggleSwitch';
 import { useGenerateCode } from '@/src/features/access-codes/hooks/codes';
 import { useCreateGuest, useGuest } from '@/src/features/visitors/hooks/guests';
 import { errorMessage } from '@/src/shared/services/api/errors';
+import { sanitizeVisitorPersonName } from '@/src/features/history/utils/visitorLogKind';
 import { formatInvitePeriodDisplay, parseLogDate, toUtcClock } from '@/src/shared/utils/helpers';
 import { useFeatureGate } from '@/src/features/billing/hooks/usePlan';
 import { useUserStore } from '@/src/store/userStore';
@@ -136,7 +137,8 @@ export default function SetAccessCodeDurationScreen() {
     guestId?: string | string[];
   }>();
 
-  const visitorName = paramString(params.visitorName) || 'Guest';
+  // Never default to role labels ("Guest" / "Subordinate") — those leaked into AI display_name.
+  const visitorName = sanitizeVisitorPersonName(paramString(params.visitorName)) || 'Guest';
   const relationshipParam = paramString(params.relationship).toLowerCase() || 'other';
   const genderParam = paramString(params.gender).toLowerCase() || 'prefer_not_to_say';
   const relationship = (
@@ -314,6 +316,8 @@ export default function SetAccessCodeDurationScreen() {
           timeframe,
           date: formattedDate,
           email: guestEmail,
+          // Creation with "Also Share to Guest Email" counts as the first send.
+          emailShareCount: shareToEmail && guestEmail ? '1' : '0',
           // Back from share: Active Codes on home, or History → Upcoming.
           returnTo: isUpcoming ? 'upcoming' : 'active',
         },

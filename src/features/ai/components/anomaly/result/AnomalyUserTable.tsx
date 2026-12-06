@@ -7,6 +7,7 @@ import UpAndDownSvg from '@/src/assets/icons/upanddown.svg';
 import TableEmptyState from '@/src/features/ai/components/shared/TableEmptyState';
 import {
   AnomalyPredictionRow,
+  anomalyPredictionDisplayName,
   formatAnomalyUserTypeLabel,
   readAnomalySubordinateFlag,
 } from '@/src/features/ai/utils/anomalyShapes';
@@ -181,13 +182,14 @@ export function AnomalyUserTable({
                       const idToUse = row.prediction_id || row.id || row.user_id;
                       if (!idToUse) return;
                       const isSubordinate = readAnomalySubordinateFlag(row);
+                      const personName = anomalyPredictionDisplayName(row);
                       router.push({
                         pathname: `/(protected)/(shared-screens)/ai-store/anomaly-detection/user/${idToUse}`,
                         params: {
                           gender: row.gender || '',
                           user_type: formatAnomalyUserTypeLabel(row),
                           is_subordinate: isSubordinate ? 'true' : 'false',
-                          display_name: row.display_name || row.name || '',
+                          display_name: personName === 'Unknown User' ? '' : personName,
                           date_from: startDate ? startDate.toISOString() : '',
                           date_to: endDate ? endDate.toISOString() : '',
                         },
@@ -219,7 +221,7 @@ export function AnomalyUserTable({
                           color: '#113E55',
                         }}
                       >
-                        {row.display_name || row.name || 'Unknown User'}
+                        {anomalyPredictionDisplayName(row)}
                       </Text>
                       <Text
                         style={{

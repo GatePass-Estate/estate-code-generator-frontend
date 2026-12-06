@@ -12,16 +12,19 @@ import BrandedQRCode from '@/src/shared/components/BrandedQRCode';
 import { CopiedToast } from '@/src/shared/components/feedback/CopiedToast';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInvite } from '@/src/features/access-codes/hooks/useInvite';
-import { useSendCodeToEmail } from '@/src/features/access-codes/hooks/codes';
+import { useSendCodeToEmail, useVisitorCodeDetails } from '@/src/features/access-codes/hooks/codes';
 import { useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import {
   listRememberedGuests,
   listRememberedSubordinates,
 } from '@/src/features/visitors/utils/guestFlags';
 import { normalizePersonName } from '@/src/features/history/utils/visitorLogKind';
-import { getErrorMessage } from '@/src/shared/utils/helpers';
+import { errorStatus, userFacingError } from '@/src/shared/services/api/errors';
+import { useUserStore } from '@/src/store/userStore';
 
 const GUEST_EMAIL_LOOKUP_PAGE = 50;
+/** Server hard-cap for POST /codeservice/{code}/share. */
+const MAX_EMAIL_SHARES = 3;
 
 function DetailRow({
   label,
@@ -57,6 +60,7 @@ export default function InvitePage() {
     timeframe,
     address,
     email: emailParam,
+    initialEmailShareCount,
     fromScreen,
     returnTo,
     cancelText,
@@ -71,14 +75,32 @@ export default function InvitePage() {
       ),
   });
   const [showCopiedToast, setShowCopiedToast] = useState(false);
+  const [emailShareCount, setEmailShareCount] = useState(initialEmailShareCount);
   const copiedToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
   const sendCodeToEmail = useSendCodeToEmail();
   /** Opened from Home code card — normal stack back is fine. Create flow must exit the form stack. */
   const isCreateFlow = fromScreen !== 'home';
 
+  const userId = useUserStore((s) => s.user_id);
+  // Read-only lookup from active/upcoming code lists — never call validateCode here.
+  const codeDetails = useVisitorCodeDetails(code, userId);
+  const codeGuestEmail = codeDetails.data?.guest_email?.trim() || '';
+  const codeShareCount =
+    typeof codeDetails.data?.email_share_count === 'number'
+      ? codeDetails.data.email_share_count
+      : null;
+
+  useEffect(() => {
+    if (codeShareCount != null) {
+      setEmailShareCount(codeShareCount);
+      return;
+    }
+    setEmailShareCount(initialEmailShareCount);
+  }, [codeShareCount, initialEmailShareCount]);
+
   // Re-share from Home often omits email in the route (list payloads skip it). Fall back to guest book.
-  const needsEmailLookup = !emailParam && Boolean(name);
+  const needsEmailLookup = !emailParam && !codeGuestEmail && Boolean(name);
   const guestsLookup = useMyGuestsInfinite(GUEST_EMAIL_LOOKUP_PAGE, {
     enabled: needsEmailLookup,
   });
@@ -105,6 +127,8 @@ export default function InvitePage() {
   ]);
 
   const email = useMemo(() => {
+    // Prefer the email stored on the code — POST /share emails that address only.
+    if (codeGuestEmail) return codeGuestEmail;
     if (emailParam) return emailParam;
     const needle = normalizePersonName(Array.isArray(name) ? name[0] : name);
     if (!needle) return '';
@@ -118,7 +142,16 @@ export default function InvitePage() {
       if (found) return found;
     }
     return '';
-  }, [emailParam, guestsLookupData, name]);
+  }, [codeGuestEmail, emailParam, guestsLookupData, name]);
+
+  // Only hide the mail icon when the server explicitly returned an empty/null guest_email on the code row.
+  const serverConfirmedNoEmail = Boolean(
+    codeDetails.data && 'guest_email' in codeDetails.data && !codeGuestEmail
+  );
+  const canEmailCode =
+    emailShareCount < MAX_EMAIL_SHARES &&
+    !serverConfirmedNoEmail &&
+    Boolean(codeGuestEmail || emailParam);
 
   useEffect(() => {
     return () => {
@@ -195,16 +228,46 @@ export default function InvitePage() {
   };
 
   const handleEmailCode = async () => {
-    if (!code || !email) return;
+    if (!code || emailShareCount >= MAX_EMAIL_SHARES || serverConfirmedNoEmail) return;
+    if (!(codeGuestEmail || emailParam)) return;
     try {
-      await sendCodeToEmail.mutateAsync({ code, email });
+      const result = await sendCodeToEmail.mutateAsync(code);
+      if (result?.shared === false) {
+        Alert.alert('Could not email code', 'The email could not be queued. Please try again.');
+        return;
+      }
+      const nextCount =
+        typeof result?.email_share_count === 'number'
+          ? result.email_share_count
+          : emailShareCount + 1;
+      setEmailShareCount(nextCount);
       Alert.alert('Sent', 'The access code was emailed to the guest.');
     } catch (error) {
-      Alert.alert(
-        'Could not email code',
-        getErrorMessage(error)?.trim() ||
-          'This code may have already been emailed the maximum of 3 times.'
-      );
+      const status = errorStatus(error);
+      // 400 = share limit reached — hide the icon so they can't keep retrying.
+      if (status === 400) {
+        setEmailShareCount(MAX_EMAIL_SHARES);
+        Alert.alert(
+          'Could not email code',
+          'This code has already been emailed the maximum of 3 times.'
+        );
+        return;
+      }
+      if (status === 404) {
+        Alert.alert(
+          'Could not email code',
+          'This access code could not be found. It may have expired or been cancelled.'
+        );
+        return;
+      }
+      if (status === 422) {
+        Alert.alert(
+          'Could not email code',
+          'This access code has no guest email on file. Create a new code with an email to enable sharing.'
+        );
+        return;
+      }
+      Alert.alert('Could not email code', userFacingError(error, 'Please try again later.'));
     }
   };
 
@@ -226,7 +289,7 @@ export default function InvitePage() {
 
       <View className="flex-row items-center justify-between pr-4">
         <Back type="short-arrow" onPress={leaveInvite} />
-        {email ? (
+        {canEmailCode ? (
           <Pressable
             onPress={() => void handleEmailCode()}
             disabled={sendCodeToEmail.isPending}

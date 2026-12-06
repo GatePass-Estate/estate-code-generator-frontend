@@ -27,6 +27,7 @@ import { isTierNumberInstalled, isTierNumberSubscribed } from '@/src/features/ai
 import {
   anomalyHistoryRecords,
   anomalyHistoryTotal,
+  anomalyPredictionDisplayName,
   buildCaseGauges,
   formatAnomalyUserTypeLabel,
   unwrapAnomalyPayload,
@@ -109,8 +110,11 @@ export default function AnomalyDetectionUserDetailsScreen() {
   const currentSummaryData = unwrapAnomalyPayload(rawSummaryData as AnomalySummaryView | undefined);
 
   const paramSubordinate = Array.isArray(is_subordinate) ? is_subordinate[0] : is_subordinate;
+  const rawDisplayName = display_name
+    ? decodeURIComponent(Array.isArray(display_name) ? display_name[0] : display_name)
+    : demographic?.display_name || '';
   const userTypeStr = formatAnomalyUserTypeLabel({
-    user_type: typeof user_type === 'string' ? user_type : undefined,
+    user_type: typeof user_type === 'string' ? user_type : demographic?.user_type,
     role: demographic?.role,
     is_subordinate:
       coerceSubordinateFlag(paramSubordinate) ||
@@ -126,9 +130,10 @@ export default function AnomalyDetectionUserDetailsScreen() {
   const demo = {
     ...demographic,
     user_type: userTypeStr,
-    display_name: display_name
-      ? decodeURIComponent(display_name as string)
-      : demographic?.display_name || '',
+    display_name: anomalyPredictionDisplayName({
+      display_name: rawDisplayName,
+      name: demographic?.name,
+    }),
     gender: genderStr,
   };
 

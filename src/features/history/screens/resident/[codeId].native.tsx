@@ -14,6 +14,7 @@ import {
   parseLogDate,
 } from '@/src/shared/utils/helpers';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
+import { sanitizeVisitorPersonName } from '@/src/features/history/utils/visitorLogKind';
 import { GenderType } from '@/src/shared/types/general';
 import { sharedStyles } from '@/src/shared/theme/styles';
 
@@ -87,10 +88,18 @@ export default function HistoryDetailScreen() {
       latest?.is_subordinate === true ||
       (Array.isArray(params.isSubordinate) ? params.isSubordinate[0] : params.isSubordinate) ===
         'true';
+    const visitorName = sanitizeVisitorPersonName(name);
+    if (!visitorName) {
+      Alert.alert(
+        'Name required',
+        'This visit has no guest name on file. Add the person from Guests or Subordinates, then generate a new code.'
+      );
+      return;
+    }
     router.push({
       pathname: '/duration',
       params: {
-        visitorName: name || (isSubordinate ? 'Subordinate' : 'Guest'),
+        visitorName,
         relationship: category || 'other',
         gender,
         isSubordinate: isSubordinate ? 'true' : 'false',

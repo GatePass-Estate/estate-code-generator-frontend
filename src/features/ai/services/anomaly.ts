@@ -67,8 +67,9 @@ export interface AnomalyPrediction {
   id: string;
   created_at: string;
   prediction_type: string;
+  /** API: guest | resident | subordinate (and aliases). */
   user_type: string;
-  /** When true, visitor/guest predictions should label as Subordinate. */
+  /** Optional explicit flag when backend adds it. */
   is_subordinate?: boolean;
   gender: string;
   display_name: string;
@@ -91,8 +92,9 @@ export interface AnomalyPredictionResponse {
 export interface AnomalyCaseDemographicResponse {
   prediction_id: string;
   display_name: string;
+  /** API: guest | resident | subordinate (and aliases). */
   user_type: string;
-  /** When true, visitor/guest predictions should label as Subordinate. */
+  /** Optional explicit flag when backend adds it. */
   is_subordinate?: boolean;
   user_id: string;
   total_entries: number;
