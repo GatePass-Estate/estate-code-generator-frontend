@@ -62,6 +62,11 @@ export type BroadcastItem = {
   status: boolean;
   expires_at?: string | null;
   is_read: boolean;
+  /**
+   * How many people have opened this broadcast. The API does not return it yet;
+   * screens show it only when it is present.
+   */
+  views_count?: number | null;
   created_at: string;
   updated_at: string;
 };
