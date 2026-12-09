@@ -20,17 +20,31 @@ export default function BroadcastViewersScreen() {
   const { broadcastId } = useLocalSearchParams<{ broadcastId?: string }>();
   const { viewers, loading, errorMessage } = useBroadcastViewers(broadcastId);
 
-  const [role, setRole] = useState<RoleFilter>('all');
+  // Empty means every role; otherwise any selected role is shown, same as the broadcast list.
+  const [roles, setRoles] = useState<Exclude<RoleFilter, 'all'>[]>([]);
   const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Searching narrows by name; the role filter and the list order come from the sheet and the design.
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return arrangeViewers(viewers, role, 'desc').filter(
+    return arrangeViewers(viewers, roles, 'desc').filter(
       (viewer) => !term || viewer.name.toLowerCase().includes(term)
     );
-  }, [viewers, role, query]);
+  }, [viewers, roles, query]);
+
+  const toggleRole = (value: RoleFilter) => {
+    if (value === 'all') {
+      setRoles([]);
+      return;
+    }
+    const audience = value as Exclude<RoleFilter, 'all'>;
+    setRoles((current) =>
+      current.includes(audience)
+        ? current.filter((role) => role !== audience)
+        : [...current, audience]
+    );
+  };
 
   // Opens the same user detail screen the users list uses.
   const openViewer = (userId: string) => {
@@ -41,8 +55,8 @@ export default function BroadcastViewersScreen() {
     {
       title: 'User Role',
       options: ROLE_FILTER_OPTIONS,
-      selected: [role],
-      onSelect: (value) => setRole(value as RoleFilter),
+      selected: roles.length === 0 ? ['all'] : roles,
+      onSelect: (value) => toggleRole(value as RoleFilter),
     },
   ];
 

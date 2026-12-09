@@ -132,10 +132,13 @@ export const VIEWER_ROLE_LABEL: Record<BroadcastViewer['role'], string> = {
   resident: 'Resident',
 };
 
-/** Applies the viewers sheet's role filter and name order. Returns a new array. */
+/**
+ * Applies the viewers sheet's role filter and name order. Empty `roles` means every role,
+ * otherwise a viewer is kept when their role is any of the selected ones. Returns a new array.
+ */
 export function arrangeViewers(
   viewers: BroadcastViewer[],
-  role: RoleFilter,
+  roles: Exclude<RoleFilter, 'all'>[],
   order: SortOrder
 ): BroadcastViewer[] {
   const direction = order === 'asc' ? 1 : -1;
@@ -144,9 +147,10 @@ export function arrangeViewers(
     security: 'security',
     admins: 'admin',
   };
+  const allowed = roles.map((role) => roleMatch[role]);
 
   return viewers
-    .filter((viewer) => role === 'all' || viewer.role === roleMatch[role])
+    .filter((viewer) => allowed.length === 0 || allowed.includes(viewer.role))
     .sort((a, b) => a.name.localeCompare(b.name) * direction);
 }
 
