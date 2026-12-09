@@ -6,15 +6,18 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Back from '@/src/shared/components/navigation/Back';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import Button from '@/src/shared/components/Button';
+import RoleIcon from '@/src/shared/components/RoleIcon';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { ResidentHouseIcon, SecurityShieldIcon, ViewsEyeIcon } from '@/src/assets/svgs';
 import { useBroadcastDetail } from '@/src/features/notifications/hooks/useBroadcastDetail';
 import { formatSentDate } from '@/src/features/notifications/utils/broadcastStyle';
 import ActionConfirmModal from '@/src/shared/components/feedback/ActionConfirmModal';
 import { findDummyBroadcast } from '@/src/features/admin/data/dummyBroadcasts';
+import { useBroadcastViewers } from '@/src/features/admin/hooks/useBroadcastViewers';
 import { useDeleteBroadcast } from '@/src/features/admin/hooks/useDeleteBroadcast';
 import {
   canDeleteBroadcast,
+  reachesAdmins,
   reachesResidents,
   reachesSecurity,
 } from '@/src/features/admin/utils/broadcastList';
@@ -34,7 +37,12 @@ export default function BroadcastDetailScreen() {
   const broadcast = dummy ?? api.broadcast;
   const loading = dummy ? false : api.loading;
   const errorMessage = dummy ? '' : api.errorMessage;
-  const hasViews = typeof broadcast?.read_count === 'number';
+  // The count comes from the viewers list so it matches the people shown there.
+  // The detail endpoint's read_count can under-report, so it is only a fallback.
+  const viewersState = useBroadcastViewers(dummy ? undefined : broadcastId);
+  const useViewersCount = !dummy && !viewersState.loading && !viewersState.errorMessage;
+  const viewCount = useViewersCount ? viewersState.viewers.length : broadcast?.read_count;
+  const hasViews = typeof viewCount === 'number';
   const canDelete = !!broadcast && canDeleteBroadcast(broadcast, userId, role);
 
   return (
@@ -77,9 +85,7 @@ export default function BroadcastDetailScreen() {
             {hasViews ? (
               <View className="flex-row items-center gap-1">
                 <ViewsEyeIcon color="#113E55" />
-                <Text className="text-primary font-inter-medium text-sm">
-                  {broadcast?.read_count}
-                </Text>
+                <Text className="text-primary font-inter-medium text-sm">{viewCount}</Text>
                 <Text className="text-primary font-inter-medium text-[9px]">views</Text>
               </View>
             ) : (
@@ -87,8 +93,11 @@ export default function BroadcastDetailScreen() {
             )}
 
             <View className="flex-row items-center gap-2">
-              {!!broadcast && reachesSecurity(broadcast) && <SecurityShieldIcon />}
+              {!!broadcast && reachesAdmins(broadcast) && (
+                <RoleIcon role="admin" width={16} height={16} />
+              )}
               {!!broadcast && reachesResidents(broadcast) && <ResidentHouseIcon />}
+              {!!broadcast && reachesSecurity(broadcast) && <SecurityShieldIcon />}
               {hasViews && <Ionicons name="chevron-forward" size={14} color="#113E55" />}
             </View>
           </Pressable>

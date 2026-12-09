@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PriorityBadge from '@/src/features/notifications/components/PriorityBadge';
+import RoleIcon from '@/src/shared/components/RoleIcon';
 import { ResidentHouseIcon, SecurityShieldIcon, ViewsEyeIcon } from '@/src/assets/svgs';
 import type {
   BroadcastItem,
@@ -8,6 +9,7 @@ import type {
 } from '@/src/features/notifications/types/broadcast';
 import {
   formatCardDate,
+  reachesAdmins,
   reachesResidents,
   reachesSecurity,
 } from '@/src/features/admin/utils/broadcastList';
@@ -73,14 +75,19 @@ export const BroadcastCard = memo(function BroadcastCard({
             </Text>
 
             <View className="flex-row items-center gap-1">
-              {reachesSecurity(item) && (
+              {reachesAdmins(item) && (
                 <View className="size-[16px] items-center justify-center">
-                  <SecurityShieldIcon />
+                  <RoleIcon role="admin" width={16} height={16} />
                 </View>
               )}
               {reachesResidents(item) && (
                 <View className="size-[16px] items-center justify-center">
                   <ResidentHouseIcon />
+                </View>
+              )}
+              {reachesSecurity(item) && (
+                <View className="size-[16px] items-center justify-center">
+                  <SecurityShieldIcon />
                 </View>
               )}
             </View>

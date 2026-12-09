@@ -1,7 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { listBroadcasts } from '@/src/features/notifications/services/broadcast';
-import type { BroadcastItem } from '@/src/features/notifications/types/broadcast';
+import { listAdminBroadcasts } from '@/src/features/notifications/services/broadcast';
+import type {
+  BroadcastAudienceRole,
+  BroadcastItem,
+} from '@/src/features/notifications/types/broadcast';
 import { errorMessage as thrownMessage } from '@/src/shared/services/api/errors';
 
 /** Broadcasts fetched per page as the list scrolls. */
@@ -10,11 +13,11 @@ export const BROADCAST_PAGE_SIZE = 5;
 type Page = { items: BroadcastItem[]; hasMore: boolean };
 
 /**
- * GET /broadcasts?page&limit. The API returns only broadcasts this user can see
- * (their estate and role, not dismissed, not expired), newest first.
+ * GET /broadcasts/admin: every broadcast in the estate, newest first. The audience
+ * filter is applied by the API.
  */
-async function fetchPage(page: number): Promise<Page> {
-  const response = await listBroadcasts(page, BROADCAST_PAGE_SIZE);
+async function fetchPage(page: number, audience: BroadcastAudienceRole[]): Promise<Page> {
+  const response = await listAdminBroadcasts(page, BROADCAST_PAGE_SIZE, audience);
   return {
     items: response?.items ?? [],
     hasMore: page * BROADCAST_PAGE_SIZE < (response?.total ?? 0),
@@ -25,10 +28,10 @@ async function fetchPage(page: number): Promise<Page> {
  * TEMPORARY: loads every broadcast (all pages) instead of paging on scroll.
  * Stops when the API's total is reached or a page comes back empty.
  */
-async function fetchAllBroadcasts(): Promise<BroadcastItem[]> {
+async function fetchAllBroadcasts(audience: BroadcastAudienceRole[]): Promise<BroadcastItem[]> {
   const byId = new Map<string, BroadcastItem>();
   for (let page = 1; ; page += 1) {
-    const response = await listBroadcasts(page, BROADCAST_PAGE_SIZE);
+    const response = await listAdminBroadcasts(page, BROADCAST_PAGE_SIZE, audience);
     const items = response?.items ?? [];
     for (const item of items) byId.set(item.id, item);
     const total = response?.total ?? 0;
@@ -48,7 +51,13 @@ function appendUnique(current: BroadcastItem[], next: BroadcastItem[]): Broadcas
  * every focus so a message sent from the compose screen shows up as soon as
  * the admin returns to the list. Call `loadMore` when the list reaches its end.
  */
-export function useBroadcastList() {
+export function useBroadcastList(audience: BroadcastAudienceRole[] = []) {
+  // A stable key so a new array with the same roles does not reload the list.
+  const audienceKey = [...audience].sort().join(',');
+  const audienceRoles = useMemo(
+    () => (audienceKey ? (audienceKey.split(',') as BroadcastAudienceRole[]) : []),
+    [audienceKey]
+  );
   const [items, setItems] = useState<BroadcastItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -62,7 +71,7 @@ export function useBroadcastList() {
 
   const loadFirstPage = useCallback(async () => {
     try {
-      const all = await fetchAllBroadcasts();
+      const all = await fetchAllBroadcasts(audienceRoles);
       lastPage.current = 1;
       setItems(all);
       // Everything is already loaded, so there is nothing more to fetch on scroll.
@@ -74,7 +83,7 @@ export function useBroadcastList() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [audienceRoles]);
 
   useFocusEffect(
     useCallback(() => {
@@ -93,7 +102,7 @@ export function useBroadcastList() {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await fetchPage(lastPage.current + 1);
+      const page = await fetchPage(lastPage.current + 1, audienceRoles);
       lastPage.current += 1;
       setItems((current) => appendUnique(current, page.items));
       setHasMore(page.hasMore);
@@ -104,7 +113,7 @@ export function useBroadcastList() {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore, loading]);
+  }, [audienceRoles, hasMore, loading]);
 
   return { items, loading, loadingMore, hasMore, refreshing, errorMessage, refresh, loadMore };
 }

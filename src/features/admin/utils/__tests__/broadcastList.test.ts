@@ -1,5 +1,6 @@
 import type { BroadcastItem } from '@/src/features/notifications/types/broadcast';
 import {
+  audienceForRoles,
   DEFAULT_BROADCAST_FILTERS,
   filterBroadcasts,
   formatCardDate,
@@ -39,9 +40,9 @@ describe('filterBroadcasts', () => {
     expect(result.map((item) => item.id)).toEqual(['a']);
   });
 
-  it('matches the role filter against the audience', () => {
-    const result = filterBroadcasts(items, { ...DEFAULT_BROADCAST_FILTERS, role: 'residents' });
-    expect(result.map((item) => item.id)).toEqual(['b', 'c']);
+  it('leaves the role filter to the API', () => {
+    const result = filterBroadcasts(items, { ...DEFAULT_BROADCAST_FILTERS, roles: ['residents'] });
+    expect(result).toHaveLength(3);
   });
 
   it('searches title and message case-insensitively', () => {
@@ -51,11 +52,28 @@ describe('filterBroadcasts', () => {
 
   it('combines filters', () => {
     const result = filterBroadcasts(items, {
+      ...DEFAULT_BROADCAST_FILTERS,
       query: 'blackouts',
       priorities: ['LOW', 'HIGH'],
-      role: 'security',
     });
     expect(result.map((item) => item.id)).toEqual(['a', 'c']);
+  });
+});
+
+describe('audienceForRoles', () => {
+  it('sends no audience when no role is selected', () => {
+    expect(audienceForRoles([])).toEqual([]);
+  });
+
+  it('maps each role to its API audience values', () => {
+    expect(audienceForRoles(['residents'])).toEqual(['resident']);
+    expect(audienceForRoles(['security'])).toEqual(['security']);
+    expect(audienceForRoles(['admins'])).toEqual(['admin', 'primary_admin']);
+  });
+
+  it('combines several selected roles without duplicates', () => {
+    expect(audienceForRoles(['residents', 'security'])).toEqual(['resident', 'security']);
+    expect(audienceForRoles(['admins', 'admins'])).toEqual(['admin', 'primary_admin']);
   });
 });
 

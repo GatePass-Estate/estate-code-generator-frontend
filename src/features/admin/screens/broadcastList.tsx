@@ -24,6 +24,7 @@ import {
   DEFAULT_BROADCAST_FILTERS,
   PRIORITY_FILTER_OPTIONS,
   ROLE_FILTER_OPTIONS,
+  audienceForRoles,
   filterBroadcasts,
   sortBroadcastsByDate,
   type BroadcastListFilters,
@@ -39,10 +40,11 @@ const PRIORITY_CHIPS: { label: string; value: BroadcastPriority }[] = [
 ];
 
 export default function BroadcastListScreen() {
-  const { items, loading, loadingMore, refreshing, errorMessage, refresh, loadMore } =
-    useBroadcastList();
   const [filters, setFilters] = useState<BroadcastListFilters>(DEFAULT_BROADCAST_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
+  // The role filter is sent to the API; the list reloads when the roles change.
+  const { items, loading, loadingMore, refreshing, errorMessage, refresh, loadMore } =
+    useBroadcastList(audienceForRoles(filters.roles));
 
   const visible = useMemo(
     () => sortBroadcastsByDate(filterBroadcasts(items, filters), 'desc'),
@@ -58,6 +60,20 @@ export default function BroadcastListScreen() {
     }));
   };
 
+  // All Users clears the selection; any other role toggles on or off, so several can be picked.
+  const toggleRole = (value: RoleFilter) => {
+    setFilters((current) => {
+      if (value === 'all') return { ...current, roles: [] };
+      const audience = value as Exclude<RoleFilter, 'all'>;
+      return {
+        ...current,
+        roles: current.roles.includes(audience)
+          ? current.roles.filter((role) => role !== audience)
+          : [...current.roles, audience],
+      };
+    });
+  };
+
   const filterSections: TagSection[] = [
     {
       title: 'Priority Level',
@@ -68,8 +84,8 @@ export default function BroadcastListScreen() {
     {
       title: 'User Role',
       options: ROLE_FILTER_OPTIONS,
-      selected: [filters.role],
-      onSelect: (value) => setFilters((current) => ({ ...current, role: value as RoleFilter })),
+      selected: filters.roles.length === 0 ? ['all'] : filters.roles,
+      onSelect: (value) => toggleRole(value as RoleFilter),
     },
   ];
 
@@ -100,7 +116,11 @@ export default function BroadcastListScreen() {
         />
       </View>
 
-      <View className="flex-row items-center gap-[5px] mt-[7px]">
+      {/* Raised above the list so taps on the filter row never reach a card underneath. */}
+      <View
+        className="flex-row items-center gap-[5px] mt-[7px]"
+        style={{ zIndex: 10, elevation: 10 }}
+      >
         <Pressable
           onPress={() => setFilterOpen(true)}
           accessibilityRole="button"

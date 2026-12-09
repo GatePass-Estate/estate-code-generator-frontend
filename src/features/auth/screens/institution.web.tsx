@@ -68,7 +68,7 @@ export default function InstitutionWebScreen() {
   }, []);
 
   useEffect(() => {
-    document.title = 'Select Institution - GatePass';
+    document.title = 'Select Community - GatePass';
   }, []);
 
   useEffect(() => {
@@ -182,7 +182,7 @@ export default function InstitutionWebScreen() {
       });
       router.push({ pathname: '/auth/login', params: { fromInstitute: 'true' } });
     } catch {
-      window.alert('Could not save institution selection. Please try again.');
+      window.alert('Could not save community selection. Please try again.');
     }
   }, [selected, router]);
 
@@ -241,7 +241,7 @@ export default function InstitutionWebScreen() {
               isLargeScreen ? 'text-3xl' : 'text-2xl'
             }`}
           >
-            Which Institution are{'\n'}you signing in to?
+            Which community are{'\n'}you signing in to?
           </Text>
         </Animated.View>
 
@@ -267,7 +267,7 @@ export default function InstitutionWebScreen() {
                 value={query}
                 onChangeText={setQuery}
                 onFocus={() => setSearching(true)}
-                placeholder="Enter Institution name or address"
+                placeholder="Enter community name or address"
                 placeholderTextColor="#9B9797"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -299,7 +299,7 @@ export default function InstitutionWebScreen() {
               ) : results.length === 0 ? (
                 <View className="py-6 px-4 items-center">
                   <Text className="text-grey font-Inter text-sm text-center">
-                    No institutions found. Try a different name or address.
+                    No communities found. Try a different name or address.
                   </Text>
                 </View>
               ) : (

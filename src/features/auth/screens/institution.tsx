@@ -190,7 +190,7 @@ export default function InstitutionScreen() {
       });
       router.push({ pathname: '/auth/login', params: { fromInstitute: 'true' } });
     } catch {
-      showAlert('Error', 'Could not save institution selection. Please try again.');
+      showAlert('Error', 'Could not save community selection. Please try again.');
     }
   }, [selected, router]);
 
@@ -236,7 +236,7 @@ export default function InstitutionScreen() {
               }}
             >
               <Text className="text-center font-ubuntu-semibold text-4xl text-primary">
-                Which Institution are{'\n'}you signing in to?
+                Which community are{'\n'}you signing in to?
               </Text>
             </View>
           </Animated.View>
@@ -266,7 +266,7 @@ export default function InstitutionScreen() {
                     ref={inputRef}
                     value={query}
                     onChangeText={setQuery}
-                    placeholder="Enter Institution name or address"
+                    placeholder="Enter community name or address"
                     placeholderTextColor="#9B9797"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -301,7 +301,7 @@ export default function InstitutionScreen() {
                   hasQuery ? (
                     <View className="items-center px-4 py-6">
                       <Text className="text-center font-Inter text-sm text-grey">
-                        No institutions found. Try a different name or address.
+                        No communities found. Try a different name or address.
                       </Text>
                     </View>
                   ) : null

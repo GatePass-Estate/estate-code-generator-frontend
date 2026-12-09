@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Back from '@/src/shared/components/navigation/Back';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { sharedStyles } from '@/src/shared/theme/styles';
-import { ViewersSortIcon, ViewerCaretIcon } from '@/src/assets/svgs';
+import { FilterTagIcon, SearchIcon, ViewerCaretIcon } from '@/src/assets/svgs';
 import TagFilterSheet, { type TagSection } from '@/src/features/admin/components/TagFilterSheet';
 import { useBroadcastViewers } from '@/src/features/admin/hooks/useBroadcastViewers';
 import {
@@ -14,31 +14,30 @@ import {
   arrangeViewers,
   type BroadcastViewer,
   type RoleFilter,
-  type SortOrder,
 } from '@/src/features/admin/utils/broadcastList';
-
-const SORT_OPTIONS = [
-  { label: 'Ascending Order', value: 'asc' },
-  { label: 'Descending Order', value: 'desc' },
-];
 
 export default function BroadcastViewersScreen() {
   const { broadcastId } = useLocalSearchParams<{ broadcastId?: string }>();
   const { viewers, loading, errorMessage } = useBroadcastViewers(broadcastId);
 
-  const [order, setOrder] = useState<SortOrder>('desc');
   const [role, setRole] = useState<RoleFilter>('all');
+  const [query, setQuery] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  const visible = useMemo(() => arrangeViewers(viewers, role, order), [viewers, role, order]);
+  // Searching narrows by name; the role filter and the list order come from the sheet and the design.
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return arrangeViewers(viewers, role, 'desc').filter(
+      (viewer) => !term || viewer.name.toLowerCase().includes(term)
+    );
+  }, [viewers, role, query]);
+
+  // Opens the same user detail screen the users list uses.
+  const openViewer = (userId: string) => {
+    router.push({ pathname: '/admin/users/[userId]', params: { userId } });
+  };
 
   const sheetSections: TagSection[] = [
-    {
-      title: 'Sort by',
-      options: SORT_OPTIONS,
-      selected: [order],
-      onSelect: (value) => setOrder(value as SortOrder),
-    },
     {
       title: 'User Role',
       options: ROLE_FILTER_OPTIONS,
@@ -62,11 +61,23 @@ export default function BroadcastViewersScreen() {
         <Pressable
           onPress={() => setSheetOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Sort and filter viewers"
+          accessibilityLabel="Filter viewers"
           className="bg-[#EFF1F1] rounded-full size-[30px] items-center justify-center"
         >
-          <ViewersSortIcon />
+          <FilterTagIcon color="#113E55" size={16} />
         </Pressable>
+      </View>
+
+      <View className="flex-row items-center gap-2 bg-[#EFF1F1] rounded-2xl h-9 px-4 mt-[14px]">
+        <SearchIcon />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search"
+          placeholderTextColor="#9B9797"
+          accessibilityLabel="Search viewers"
+          className="flex-1 text-[#113E55] font-inter-light text-sm p-0"
+        />
       </View>
 
       {loading ? (
@@ -77,9 +88,13 @@ export default function BroadcastViewersScreen() {
         <Text className="text-danger font-inter-regular text-sm text-center mt-10">
           {errorMessage}
         </Text>
-      ) : visible.length === 0 ? (
+      ) : viewers.length === 0 ? (
         <Text className="text-[#878686] font-inter-light text-sm text-center mt-10">
           No one has viewed this broadcast yet.
+        </Text>
+      ) : visible.length === 0 ? (
+        <Text className="text-[#878686] font-inter-light text-sm text-center mt-10">
+          No viewers match your search.
         </Text>
       ) : (
         <ScrollView className="mt-[18px]" showsVerticalScrollIndicator={false}>
@@ -87,7 +102,7 @@ export default function BroadcastViewersScreen() {
             {pairViewers(visible).map((pair) => (
               <View key={pair[0].id} className="flex-row gap-[13px]">
                 {pair.map((viewer) => (
-                  <ViewerCard key={viewer.id} viewer={viewer} />
+                  <ViewerCard key={viewer.id} viewer={viewer} onOpen={openViewer} />
                 ))}
                 {pair.length === 1 && <View className="flex-1" />}
               </View>
@@ -114,9 +129,20 @@ function pairViewers(viewers: BroadcastViewer[]): BroadcastViewer[][] {
   return rows;
 }
 
-function ViewerCard({ viewer }: { viewer: BroadcastViewer }) {
+function ViewerCard({
+  viewer,
+  onOpen,
+}: {
+  viewer: BroadcastViewer;
+  onOpen: (userId: string) => void;
+}) {
   return (
-    <View className="flex-1 flex-row items-center justify-between bg-white rounded-[8px] p-2 h-11">
+    <Pressable
+      onPress={() => onOpen(viewer.id)}
+      accessibilityRole="button"
+      accessibilityLabel={`View ${viewer.name}`}
+      className="flex-1 flex-row items-center justify-between bg-white rounded-[8px] p-2 h-11"
+    >
       <View className="flex-1">
         <Text
           className="text-[#113E55] font-inter-regular text-[11.2px] leading-[14px]"
@@ -136,6 +162,6 @@ function ViewerCard({ viewer }: { viewer: BroadcastViewer }) {
       ) : (
         <ViewerCaretIcon />
       )}
-    </View>
+    </Pressable>
   );
 }

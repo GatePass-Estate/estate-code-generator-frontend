@@ -1,6 +1,7 @@
 import { raiseApiError } from '@/src/shared/services/api/errors';
 import Api from '@/src/shared/services/api/client';
 import type {
+  BroadcastAudienceRole,
   BroadcastItem,
   BroadcastListResponse,
   BroadcastViewerItem,
@@ -46,6 +47,38 @@ export async function listAllBroadcastViewers(
 }
 
 /** Broadcasts visible to the current user. Dismissed ones are already excluded. */
+/**
+ * Every broadcast in the estate, for admins: GET /broadcasts/admin. `audience`
+ * is sent as repeated query values (`audience=resident&audience=security`).
+ * An empty list sends no audience filter.
+ */
+export async function listAdminBroadcasts(
+  page = 1,
+  limit = 20,
+  audience: BroadcastAudienceRole[] = []
+): Promise<BroadcastListResponse> {
+  try {
+    const api = Api();
+    const axiosRes = await api.get(`/broadcasts/admin`, {
+      params: { page, limit, audience: audience.length ? audience : undefined },
+      paramsSerializer: {
+        serialize: (p) =>
+          Object.entries(p)
+            .filter(([, v]) => v !== undefined && v !== null && v !== '')
+            .flatMap(([k, v]) =>
+              Array.isArray(v)
+                ? v.map((item) => `${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`)
+                : [`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`]
+            )
+            .join('&'),
+      },
+    });
+    return axiosRes.data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not load messages');
+  }
+}
+
 export async function listBroadcasts(page = 1, limit = 20): Promise<BroadcastListResponse> {
   try {
     const api = Api();

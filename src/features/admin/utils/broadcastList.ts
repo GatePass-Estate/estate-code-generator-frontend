@@ -14,13 +14,14 @@ export type BroadcastListFilters = {
   query: string;
   /** Empty means every priority. */
   priorities: BroadcastPriority[];
-  role: RoleFilter;
+  /** Empty means every role. Sent to the API as the audience filter, not applied on the device. */
+  roles: Exclude<RoleFilter, 'all'>[];
 };
 
 export const DEFAULT_BROADCAST_FILTERS: BroadcastListFilters = {
   query: '',
   priorities: [],
-  role: 'all',
+  roles: [],
 };
 
 /** Audience roles that count as each role filter. */
@@ -29,6 +30,11 @@ const ROLE_AUDIENCE: Record<Exclude<RoleFilter, 'all'>, BroadcastAudienceRole[]>
   security: ['security'],
   admins: ['admin', 'primary_admin'],
 };
+
+/** The audience values to send to the API for the selected roles. Empty means no audience filter. */
+export function audienceForRoles(roles: Exclude<RoleFilter, 'all'>[]): BroadcastAudienceRole[] {
+  return [...new Set(roles.flatMap((role) => ROLE_AUDIENCE[role]))];
+}
 
 export const PRIORITY_FILTER_OPTIONS: { label: string; value: BroadcastPriority }[] = [
   { label: 'High Priority', value: 'HIGH' },
@@ -52,12 +58,6 @@ export function filterBroadcasts(
 
   return items.filter((item) => {
     if (filters.priorities.length > 0 && !filters.priorities.includes(item.priority)) {
-      return false;
-    }
-    if (
-      filters.role !== 'all' &&
-      !ROLE_AUDIENCE[filters.role].some((role) => item.audience.includes(role))
-    ) {
       return false;
     }
     if (query && !`${item.title} ${item.message}`.toLowerCase().includes(query)) {
@@ -90,6 +90,11 @@ export function reachesSecurity(item: BroadcastItem): boolean {
 /** True when the broadcast reaches residents, so the card shows the house. */
 export function reachesResidents(item: BroadcastItem): boolean {
   return item.audience.includes('resident');
+}
+
+/** True when the broadcast reaches admins (primary or regular), so the card shows the padlock. */
+export function reachesAdmins(item: BroadcastItem): boolean {
+  return item.audience.includes('admin') || item.audience.includes('primary_admin');
 }
 
 export type BroadcastViewer = {
