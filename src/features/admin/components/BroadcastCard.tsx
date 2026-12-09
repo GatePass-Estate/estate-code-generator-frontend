@@ -1,8 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PriorityBadge from '@/src/features/notifications/components/PriorityBadge';
-import { ResidentHouseIcon, SecurityShieldIcon } from '@/src/assets/svgs/AudienceIcons';
-import { ViewsEyeIcon } from '@/src/assets/svgs/ViewsEyeIcon';
+import { ResidentHouseIcon, SecurityShieldIcon, ViewsEyeIcon } from '@/src/assets/svgs';
 import type {
   BroadcastItem,
   BroadcastPriority,

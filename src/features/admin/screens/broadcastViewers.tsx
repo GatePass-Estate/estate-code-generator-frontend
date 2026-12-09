@@ -5,8 +5,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import Back from '@/src/shared/components/navigation/Back';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { sharedStyles } from '@/src/shared/theme/styles';
-import { ViewersSortIcon } from '@/src/assets/svgs/ViewersSortIcon';
-import { ViewerCaretIcon } from '@/src/assets/svgs/ViewerCaretIcon';
+import { ViewersSortIcon, ViewerCaretIcon } from '@/src/assets/svgs';
 import TagFilterSheet, { type TagSection } from '@/src/features/admin/components/TagFilterSheet';
 import { useBroadcastViewers } from '@/src/features/admin/hooks/useBroadcastViewers';
 import {
