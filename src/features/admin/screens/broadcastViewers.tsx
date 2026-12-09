@@ -33,6 +33,14 @@ export default function BroadcastViewersScreen() {
     );
   }, [viewers, roles, query]);
 
+  // Says what caused the empty list: the search, the role filter, or both.
+  const noMatchMessage =
+    query.trim() && roles.length > 0
+      ? 'No viewers match your search or filter.'
+      : query.trim()
+        ? 'No viewers match your search.'
+        : 'No viewers match this filter.';
+
   const toggleRole = (value: RoleFilter) => {
     if (value === 'all') {
       setRoles([]);
@@ -108,18 +116,13 @@ export default function BroadcastViewersScreen() {
         </Text>
       ) : visible.length === 0 ? (
         <Text className="text-[#878686] font-inter-light text-sm text-center mt-10">
-          No viewers match your search.
+          {noMatchMessage}
         </Text>
       ) : (
         <ScrollView className="mt-[18px]" showsVerticalScrollIndicator={false}>
           <View className="gap-2">
-            {pairViewers(visible).map((pair) => (
-              <View key={pair[0].id} className="flex-row gap-[13px]">
-                {pair.map((viewer) => (
-                  <ViewerCard key={viewer.id} viewer={viewer} onOpen={openViewer} />
-                ))}
-                {pair.length === 1 && <View className="flex-1" />}
-              </View>
+            {visible.map((viewer) => (
+              <ViewerCard key={viewer.id} viewer={viewer} onOpen={openViewer} />
             ))}
           </View>
         </ScrollView>
@@ -135,14 +138,6 @@ export default function BroadcastViewersScreen() {
 }
 
 /** Splits viewers into rows of two, so each row shows two cards side by side. */
-function pairViewers(viewers: BroadcastViewer[]): BroadcastViewer[][] {
-  const rows: BroadcastViewer[][] = [];
-  for (let i = 0; i < viewers.length; i += 2) {
-    rows.push(viewers.slice(i, i + 2));
-  }
-  return rows;
-}
-
 function ViewerCard({
   viewer,
   onOpen,
@@ -155,26 +150,26 @@ function ViewerCard({
       onPress={() => onOpen(viewer.id)}
       accessibilityRole="button"
       accessibilityLabel={`View ${viewer.name}`}
-      className="flex-1 flex-row items-center justify-between bg-white rounded-[8px] p-2 h-11"
+      className="flex-row items-center justify-between bg-white rounded-[8px] px-4 py-3 min-h-[64px]"
     >
       <View className="flex-1">
         <Text
-          className="text-[#113E55] font-inter-regular text-[11.2px] leading-[14px]"
+          className="text-[#113E55] font-inter-regular text-base leading-[22px]"
           numberOfLines={1}
         >
           {viewer.name}
         </Text>
-        <Text className="text-[#113E55] font-inter-medium text-[8.96px] leading-[11px]">
+        <Text className="text-[#113E55] font-inter-medium text-sm leading-[18px]">
           {VIEWER_ROLE_LABEL[viewer.role]}
         </Text>
       </View>
 
       {viewer.is_creator ? (
-        <View className="bg-[#FFF8F5] px-[11px] py-1.5 rounded-[8px] items-center justify-center">
-          <Text className="text-[#F46036] font-inter-medium text-[8.96px]">Creator</Text>
+        <View className="bg-[#FFF8F5] px-3 py-1.5 rounded-[8px] items-center justify-center">
+          <Text className="text-[#F46036] font-inter-medium text-sm">Creator</Text>
         </View>
       ) : (
-        <ViewerCaretIcon />
+        <ViewerCaretIcon size={32} />
       )}
     </Pressable>
   );
