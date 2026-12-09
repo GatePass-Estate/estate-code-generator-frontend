@@ -1,18 +1,8 @@
-import {
-  View,
-  Text,
-  StyleSheet,
-  Animated,
-  FlatList,
-  Alert,
-  Pressable,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, StyleSheet, Animated, FlatList, Alert, RefreshControl } from 'react-native';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { router, Stack, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { logger } from '@/src/shared/utils/logger';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
-import AppTextInput from '@/src/shared/components/form/AppTextInput';
 import HeaderActions from '@/src/features/dashboard/components/HeaderActions';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,7 +16,7 @@ import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hoo
 import { GenderType, RelationshipType } from '@/src/shared/types/general';
 import { sharedStyles } from '@/src/shared/theme/styles';
 import { useAndroidBottomInset } from '@/src/shared/hooks/useAndroidBottomInset';
-import { GuestSearchIcon } from '@/src/features/visitors/components/guestIcons';
+import { GuestSearchBar } from '@/src/features/visitors/components/GuestSearchBar';
 import { getErrorMessage } from '@/src/shared/utils/helpers';
 import Modal from '@/src/shared/components/feedback/Modal';
 import {
@@ -211,26 +201,11 @@ const MyGuestMobile = () => {
         titleClassName="font-ubuntu-medium text-[27.34px] leading-[33px] text-[#113E55]"
       />
 
-      <View className="mt-5 flex-row items-center">
-        <View className="h-11 min-w-0 flex-1 flex-row items-center rounded-[16px] border-[0.5px] border-[#113E55] bg-[#EFF1F1] px-4">
-          <GuestSearchIcon />
-          <AppTextInput
-            placeholder="Search Guest List"
-            placeholderTextColor="#113E55"
-            className="ml-1 flex-1"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-        <Pressable
-          onPress={() => setSearchQuery('')}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel search"
-          className="h-7 w-[66px] items-center justify-center"
-        >
-          <Text className="font-inter-medium text-[14px] text-[#167A6F]">Cancel</Text>
-        </Pressable>
-      </View>
+      <GuestSearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Search Guest List"
+      />
 
       <View className="mt-[38px]">
         <Text className="px-3 pb-[15px] text-sm font-light text-[#0A1F29]">All Saved Guests</Text>

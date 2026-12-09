@@ -3,10 +3,10 @@ import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { logger } from '@/src/shared/utils/logger';
 import ScreenHeader from '@/src/shared/components/layout/ScreenHeader';
-import AppTextInput from '@/src/shared/components/form/AppTextInput';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SavedGuestCard } from '@/src/features/visitors/components/SavedGuestCard';
+import { GuestSearchBar } from '@/src/features/visitors/components/GuestSearchBar';
 import {
   filterGuests,
   filterGuestsBySubordinateFlag,
@@ -14,7 +14,6 @@ import {
 import { useDeleteGuest, useMyGuestsInfinite } from '@/src/features/visitors/hooks/guests';
 import { guestEditParams } from '@/src/features/visitors/utils/guestEditParams';
 import { sharedStyles } from '@/src/shared/theme/styles';
-import { GuestSearchIcon } from '@/src/features/visitors/components/guestIcons';
 import { getErrorMessage } from '@/src/shared/utils/helpers';
 import {
   LIST_EMPTY_TOP,
@@ -105,18 +104,11 @@ export default function SubordinatesListScreen() {
         titleClassName="font-ubuntu-medium text-[27.34px] leading-[33px] text-[#113E55]"
       />
 
-      <View className="mt-5 flex-row items-center">
-        <View className="h-11 min-w-0 flex-1 flex-row items-center rounded-[16px] border-[0.5px] border-[#113E55] bg-[#EFF1F1] px-4">
-          <GuestSearchIcon />
-          <AppTextInput
-            placeholder="Search Subordinate List"
-            placeholderTextColor="#113E55"
-            className="ml-1 flex-1"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-      </View>
+      <GuestSearchBar
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Search Subordinate List"
+      />
 
       <FlatList
         className="mt-6"

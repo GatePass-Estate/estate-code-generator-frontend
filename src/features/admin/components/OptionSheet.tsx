@@ -99,7 +99,11 @@ export default function OptionSheet({
     >
       {!!title && <Text className="text-primary font-ubuntu-semibold text-base mb-4">{title}</Text>}
 
-      <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        className="mt-[54px]"
+        style={{ maxHeight: 380 }}
+      >
         <View className="gap-3 pb-2">
           {items.map((item) => {
             const checked = selected.includes(item.value);

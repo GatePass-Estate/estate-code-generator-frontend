@@ -50,7 +50,7 @@ export default function SelectorField({
         className={
           registration
             ? 'flex-row items-center justify-between'
-            : 'h-12 flex-row items-center justify-between rounded-[16px] bg-[#EFF1F1] px-5'
+            : 'h-[48px] flex-row items-center justify-between rounded-[16px] bg-[#EFF1F1] px-5'
         }
         style={
           registration

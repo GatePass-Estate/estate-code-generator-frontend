@@ -80,7 +80,7 @@ export function useAdminDashboard() {
     openingBroadcastRef.current = true;
     try {
       const allowed = await requestBroadcastAccess(() => navigation.isFocused());
-      if (allowed && navigation.isFocused()) router.push('/admin/broadcast');
+      if (allowed && navigation.isFocused()) router.push('/admin/broadcast-list');
     } finally {
       openingBroadcastRef.current = false;
     }
