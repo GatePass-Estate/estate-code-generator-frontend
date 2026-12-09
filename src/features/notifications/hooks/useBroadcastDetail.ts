@@ -18,7 +18,10 @@ import { useUserStore } from '@/src/store/userStore';
  * without marking it (e.g. a deep link), so an unread message is marked read
  * once per id, best-effort — a failure never blocks showing the message.
  */
-export function useBroadcastDetail(broadcastId: string | undefined) {
+export function useBroadcastDetail(
+  broadcastId: string | undefined,
+  fetchBroadcast: (id: string) => Promise<BroadcastItem> = getBroadcast
+) {
   const queryClient = useQueryClient();
   const refreshCounts = useNotificationStore((state) => state.refreshCounts);
   const userId = useUserStore((state) => state.user_id);
@@ -30,7 +33,7 @@ export function useBroadcastDetail(broadcastId: string | undefined) {
 
   const query = useQuery({
     queryKey: queryKeys.broadcasts.detail(broadcastId ?? ''),
-    queryFn: () => getBroadcast(broadcastId as string),
+    queryFn: () => fetchBroadcast(broadcastId as string),
     enabled: !!broadcastId,
   });
 

@@ -79,6 +79,17 @@ export async function listAdminBroadcasts(
   }
 }
 
+/** One broadcast for the admin tool, from the estate-wide admin endpoint (not scoped to the admin's role). */
+export async function getAdminBroadcast(broadcast_id: string): Promise<BroadcastItem> {
+  try {
+    const api = Api();
+    const axiosRes = await api.get(`/broadcasts/admin/${broadcast_id}`);
+    return axiosRes.data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not load this message');
+  }
+}
+
 export async function listBroadcasts(page = 1, limit = 20): Promise<BroadcastListResponse> {
   try {
     const api = Api();

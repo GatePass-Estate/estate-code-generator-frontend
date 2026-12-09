@@ -155,8 +155,8 @@ export function arrangeViewers(
 }
 
 /**
- * The API lets only the sender or a root user delete a broadcast. Dummy items
- * never reach the API, so they cannot be deleted.
+ * Only the admin who sent the broadcast or the primary admin can delete it. Root counts as
+ * the primary admin. Dummy items never reach the API, so they cannot be deleted.
  */
 export function canDeleteBroadcast(
   item: Pick<BroadcastItem, 'id' | 'sender_id'>,
@@ -164,5 +164,5 @@ export function canDeleteBroadcast(
   role: string | null | undefined
 ): boolean {
   if (!userId || findDummyBroadcast(item.id)) return false;
-  return item.sender_id === userId || role === 'root';
+  return item.sender_id === userId || role === 'primary_admin' || role === 'root';
 }

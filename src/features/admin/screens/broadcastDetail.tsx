@@ -10,6 +10,7 @@ import RoleIcon from '@/src/shared/components/RoleIcon';
 import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { ResidentHouseIcon, SecurityShieldIcon, ViewsEyeIcon } from '@/src/assets/svgs';
 import { useBroadcastDetail } from '@/src/features/notifications/hooks/useBroadcastDetail';
+import { getAdminBroadcast } from '@/src/features/notifications/services/broadcast';
 import { formatSentDate } from '@/src/features/notifications/utils/broadcastStyle';
 import ActionConfirmModal from '@/src/shared/components/feedback/ActionConfirmModal';
 import { findDummyBroadcast } from '@/src/features/admin/data/dummyBroadcasts';
@@ -32,7 +33,8 @@ export default function BroadcastDetailScreen() {
 
   // Dummy items never reach the API: skip the request for them.
   const dummy = findDummyBroadcast(broadcastId);
-  const api = useBroadcastDetail(dummy ? undefined : broadcastId);
+  // Admins read through the admin endpoint, which is not limited to the admin's own role.
+  const api = useBroadcastDetail(dummy ? undefined : broadcastId, getAdminBroadcast);
 
   const broadcast = dummy ?? api.broadcast;
   const loading = dummy ? false : api.loading;
