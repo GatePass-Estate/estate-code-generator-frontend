@@ -121,6 +121,7 @@ export const queryKeys = {
     all: ['broadcasts'] as const,
     list: (page: number, limit: number) => ['broadcasts', 'list', page, limit] as const,
     detail: (id: string) => ['broadcasts', 'detail', id] as const,
+    viewers: (id: string) => ['broadcasts', 'viewers', id] as const,
   },
   marketplace: {
     all: ['marketplace'] as const,

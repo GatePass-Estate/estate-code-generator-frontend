@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import Back from '@/src/shared/components/navigation/Back';
-import { IncidentSortIcon } from '@/src/assets/svgs';
+import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
 import { sharedStyles } from '@/src/shared/theme/styles';
+import { ViewersSortIcon } from '@/src/assets/svgs/ViewersSortIcon';
+import { ViewerCaretIcon } from '@/src/assets/svgs/ViewerCaretIcon';
 import TagFilterSheet, { type TagSection } from '@/src/features/admin/components/TagFilterSheet';
 import { useBroadcastViewers } from '@/src/features/admin/hooks/useBroadcastViewers';
 import {
@@ -24,7 +25,7 @@ const SORT_OPTIONS = [
 
 export default function BroadcastViewersScreen() {
   const { broadcastId } = useLocalSearchParams<{ broadcastId?: string }>();
-  const { viewers } = useBroadcastViewers(broadcastId);
+  const { viewers, loading, errorMessage } = useBroadcastViewers(broadcastId);
 
   const [order, setOrder] = useState<SortOrder>('desc');
   const [role, setRole] = useState<RoleFilter>('all');
@@ -52,9 +53,10 @@ export default function BroadcastViewersScreen() {
       style={[sharedStyles.container, sharedStyles.modalContainer, { backgroundColor: '#F6F7F7' }]}
     >
       <Stack.Screen options={{ headerShown: false }} />
+
       <Back type="short-arrow" showText={false} showBorder />
 
-      <View className="flex-row items-center justify-between mt-3 mb-6">
+      <View className="flex-row items-center justify-between mt-[19px]">
         <Text className="font-ubuntu-semibold text-primary" style={{ fontSize: 22 }}>
           Viewers
         </Text>
@@ -62,20 +64,34 @@ export default function BroadcastViewersScreen() {
           onPress={() => setSheetOpen(true)}
           accessibilityRole="button"
           accessibilityLabel="Sort and filter viewers"
+          className="bg-[#EFF1F1] rounded-full size-[30px] items-center justify-center"
         >
-          <IncidentSortIcon size={30} />
+          <ViewersSortIcon />
         </Pressable>
       </View>
 
-      {visible.length === 0 ? (
+      {loading ? (
+        <View className="items-center py-14">
+          <CircleLoader size={32} />
+        </View>
+      ) : errorMessage ? (
+        <Text className="text-danger font-inter-regular text-sm text-center mt-10">
+          {errorMessage}
+        </Text>
+      ) : visible.length === 0 ? (
         <Text className="text-[#878686] font-inter-light text-sm text-center mt-10">
           No one has viewed this broadcast yet.
         </Text>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View className="flex-row flex-wrap gap-3">
-            {visible.map((viewer) => (
-              <ViewerCard key={viewer.id} viewer={viewer} />
+        <ScrollView className="mt-[18px]" showsVerticalScrollIndicator={false}>
+          <View className="gap-2">
+            {pairViewers(visible).map((pair) => (
+              <View key={pair[0].id} className="flex-row gap-[13px]">
+                {pair.map((viewer) => (
+                  <ViewerCard key={viewer.id} viewer={viewer} />
+                ))}
+                {pair.length === 1 && <View className="flex-1" />}
+              </View>
             ))}
           </View>
         </ScrollView>
@@ -90,24 +106,36 @@ export default function BroadcastViewersScreen() {
   );
 }
 
+/** Splits viewers into rows of two, so each row shows two cards side by side. */
+function pairViewers(viewers: BroadcastViewer[]): BroadcastViewer[][] {
+  const rows: BroadcastViewer[][] = [];
+  for (let i = 0; i < viewers.length; i += 2) {
+    rows.push(viewers.slice(i, i + 2));
+  }
+  return rows;
+}
+
 function ViewerCard({ viewer }: { viewer: BroadcastViewer }) {
   return (
-    <View className="flex-row items-center justify-between bg-white rounded-[8px] p-2 h-10 w-[160px]">
+    <View className="flex-1 flex-row items-center justify-between bg-white rounded-[8px] p-2 h-11">
       <View className="flex-1">
-        <Text className="text-[#113E55] font-inter-regular text-[11.2px]" numberOfLines={1}>
+        <Text
+          className="text-[#113E55] font-inter-regular text-[11.2px] leading-[14px]"
+          numberOfLines={1}
+        >
           {viewer.name}
         </Text>
-        <Text className="text-[#113E55] font-inter-medium text-[9px]">
+        <Text className="text-[#113E55] font-inter-medium text-[8.96px] leading-[11px]">
           {VIEWER_ROLE_LABEL[viewer.role]}
         </Text>
       </View>
 
       {viewer.is_creator ? (
-        <View className="bg-[#FFF8F5] h-[22px] px-1 rounded-[8px] items-center justify-center">
-          <Text className="text-[#F46036] font-inter-medium text-[9px]">Creator</Text>
+        <View className="bg-[#FFF8F5] px-[11px] py-1.5 rounded-[8px] items-center justify-center">
+          <Text className="text-[#F46036] font-inter-medium text-[8.96px]">Creator</Text>
         </View>
       ) : (
-        <Ionicons name="chevron-forward" size={14} color="#113E55" />
+        <ViewerCaretIcon />
       )}
     </View>
   );

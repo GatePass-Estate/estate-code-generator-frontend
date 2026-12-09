@@ -1,11 +1,13 @@
+import { findDummyBroadcast } from '@/src/features/admin/data/dummyBroadcasts';
 import type {
   BroadcastAudienceRole,
   BroadcastItem,
   BroadcastPriority,
+  BroadcastViewerItem,
 } from '@/src/features/notifications/types/broadcast';
 
 /** "All Users" applies no audience filter. */
-export type RoleFilter = 'all' | 'residents' | 'security';
+export type RoleFilter = 'all' | 'residents' | 'security' | 'admins';
 export type SortOrder = 'asc' | 'desc';
 
 export type BroadcastListFilters = {
@@ -21,21 +23,24 @@ export const DEFAULT_BROADCAST_FILTERS: BroadcastListFilters = {
   role: 'all',
 };
 
-const ROLE_AUDIENCE: Record<Exclude<RoleFilter, 'all'>, BroadcastAudienceRole> = {
-  residents: 'resident',
-  security: 'security',
+/** Audience roles that count as each role filter. */
+const ROLE_AUDIENCE: Record<Exclude<RoleFilter, 'all'>, BroadcastAudienceRole[]> = {
+  residents: ['resident'],
+  security: ['security'],
+  admins: ['admin', 'primary_admin'],
 };
 
 export const PRIORITY_FILTER_OPTIONS: { label: string; value: BroadcastPriority }[] = [
-  { label: 'High', value: 'HIGH' },
-  { label: 'Medium', value: 'MEDIUM' },
-  { label: 'Low', value: 'LOW' },
+  { label: 'High Priority', value: 'HIGH' },
+  { label: 'Medium Priority', value: 'MEDIUM' },
+  { label: 'Low Priority', value: 'LOW' },
 ];
 
 export const ROLE_FILTER_OPTIONS: { label: string; value: RoleFilter }[] = [
   { label: 'All Users', value: 'all' },
   { label: 'Residents', value: 'residents' },
   { label: 'Security', value: 'security' },
+  { label: 'Admins', value: 'admins' },
 ];
 
 /** Matches the search box against title and body, ignoring case and surrounding spaces. */
@@ -49,7 +54,10 @@ export function filterBroadcasts(
     if (filters.priorities.length > 0 && !filters.priorities.includes(item.priority)) {
       return false;
     }
-    if (filters.role !== 'all' && !item.audience.includes(ROLE_AUDIENCE[filters.role])) {
+    if (
+      filters.role !== 'all' &&
+      !ROLE_AUDIENCE[filters.role].some((role) => item.audience.includes(role))
+    ) {
       return false;
     }
     if (query && !`${item.title} ${item.message}`.toLowerCase().includes(query)) {
@@ -92,6 +100,27 @@ export type BroadcastViewer = {
   is_creator: boolean;
 };
 
+/**
+ * Maps one row from GET /broadcasts/{id}/viewers to the viewers screen's shape.
+ * Admin-level roles (root, primary_admin, admin) show as Admin. Any other role
+ * the API adds later is shown as Resident until it is mapped here.
+ */
+export function toBroadcastViewer(item: BroadcastViewerItem): BroadcastViewer {
+  const role: BroadcastViewer['role'] =
+    item.role === 'security'
+      ? 'security'
+      : item.role === 'root' || item.role === 'primary_admin' || item.role === 'admin'
+        ? 'admin'
+        : 'resident';
+  const name = `${item.first_name} ${item.last_name}`.trim();
+  return {
+    id: item.user_id,
+    name: name || 'Unknown',
+    role,
+    is_creator: !!item.is_sender,
+  };
+}
+
 export const VIEWER_ROLE_LABEL: Record<BroadcastViewer['role'], string> = {
   admin: 'Admin',
   security: 'Security',
@@ -108,9 +137,23 @@ export function arrangeViewers(
   const roleMatch: Record<Exclude<RoleFilter, 'all'>, BroadcastViewer['role']> = {
     residents: 'resident',
     security: 'security',
+    admins: 'admin',
   };
 
   return viewers
     .filter((viewer) => role === 'all' || viewer.role === roleMatch[role])
     .sort((a, b) => a.name.localeCompare(b.name) * direction);
+}
+
+/**
+ * The API lets only the sender or a root user delete a broadcast. Dummy items
+ * never reach the API, so they cannot be deleted.
+ */
+export function canDeleteBroadcast(
+  item: Pick<BroadcastItem, 'id' | 'sender_id'>,
+  userId: string | null | undefined,
+  role: string | null | undefined
+): boolean {
+  if (!userId || findDummyBroadcast(item.id)) return false;
+  return item.sender_id === userId || role === 'root';
 }

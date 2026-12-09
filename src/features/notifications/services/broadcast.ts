@@ -3,8 +3,47 @@ import Api from '@/src/shared/services/api/client';
 import type {
   BroadcastItem,
   BroadcastListResponse,
+  BroadcastViewerItem,
+  BroadcastViewerListResponse,
   CreateBroadcastPayload,
 } from '@/src/features/notifications/types/broadcast';
+
+/** Page size for the viewers request. The API default is 20. */
+const VIEWERS_PAGE_SIZE = 50;
+
+/** One page of people who have read a broadcast (sender-only endpoint). */
+export async function listBroadcastViewers(
+  broadcast_id: string,
+  page = 1,
+  limit = VIEWERS_PAGE_SIZE
+): Promise<BroadcastViewerListResponse> {
+  try {
+    const api = Api();
+    const axiosRes = await api.get(`/broadcasts/${broadcast_id}/viewers`, {
+      params: { page, limit },
+    });
+    return axiosRes.data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not load viewers');
+  }
+}
+
+/** Every viewer of a broadcast, fetched page by page until the total is reached. */
+export async function listAllBroadcastViewers(
+  broadcast_id: string
+): Promise<BroadcastViewerItem[]> {
+  const first = await listBroadcastViewers(broadcast_id, 1, VIEWERS_PAGE_SIZE);
+  const viewers = [...(first?.items ?? [])];
+  const total = first?.total ?? viewers.length;
+
+  for (let page = 2; viewers.length < total; page += 1) {
+    const next = await listBroadcastViewers(broadcast_id, page, VIEWERS_PAGE_SIZE);
+    const items = next?.items ?? [];
+    if (items.length === 0) break;
+    viewers.push(...items);
+  }
+  return viewers;
+}
 
 /** Broadcasts visible to the current user. Dismissed ones are already excluded. */
 export async function listBroadcasts(page = 1, limit = 20): Promise<BroadcastListResponse> {
@@ -89,6 +128,20 @@ export function isBroadcastEntitlementError(message?: string | null): boolean {
   if (!message) return false;
   const normalised = message.toLowerCase();
   return normalised.includes('not entitled') && normalised.includes('admin_broadcast');
+}
+
+/**
+ * Deletes a broadcast for everyone. Only the sender or a root user may do this;
+ * the API rejects anyone else.
+ */
+export async function deleteBroadcast(broadcast_id: string): Promise<{ is_deleted: boolean }> {
+  try {
+    const api = Api();
+    const axiosRes = await api.delete(`/broadcasts/${broadcast_id}`);
+    return axiosRes.data;
+  } catch (error: unknown) {
+    raiseApiError(error, 'Could not delete this broadcast');
+  }
 }
 
 /** Admin/primary-admin only: sends a new broadcast. */

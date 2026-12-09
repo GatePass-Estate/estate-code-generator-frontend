@@ -1,27 +1,49 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Back from '@/src/shared/components/navigation/Back';
-import Button, { BUTTON_MARGIN_BOTTOM } from '@/src/shared/components/Button';
-import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
-import { ShareBarHomeIcon, ShareBarSecurityIcon } from '@/src/assets/svgs';
 import { sharedStyles } from '@/src/shared/theme/styles';
+import Button from '@/src/shared/components/Button';
+import { CircleLoader } from '@/src/shared/components/feedback/ScreenLoading';
+import { ResidentHouseIcon, SecurityShieldIcon } from '@/src/assets/svgs/AudienceIcons';
+import { ViewsEyeIcon } from '@/src/assets/svgs/ViewsEyeIcon';
 import { useBroadcastDetail } from '@/src/features/notifications/hooks/useBroadcastDetail';
 import { formatSentDate } from '@/src/features/notifications/utils/broadcastStyle';
-import { reachesResidents, reachesSecurity } from '@/src/features/admin/utils/broadcastList';
+import ActionConfirmModal from '@/src/shared/components/feedback/ActionConfirmModal';
+import { findDummyBroadcast } from '@/src/features/admin/data/dummyBroadcasts';
+import { useDeleteBroadcast } from '@/src/features/admin/hooks/useDeleteBroadcast';
+import {
+  canDeleteBroadcast,
+  reachesResidents,
+  reachesSecurity,
+} from '@/src/features/admin/utils/broadcastList';
+import { useUserStore } from '@/src/store/userStore';
 
 export default function BroadcastDetailScreen() {
   const { broadcastId } = useLocalSearchParams<{ broadcastId?: string }>();
-  const { broadcast, loading, errorMessage, reload } = useBroadcastDetail(broadcastId);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const userId = useUserStore((state) => state.user_id);
+  const role = useUserStore((state) => state.role);
+  const del = useDeleteBroadcast(broadcastId);
 
-  const hasViews = typeof broadcast?.views_count === 'number';
+  // Dummy items never reach the API: skip the request for them.
+  const dummy = findDummyBroadcast(broadcastId);
+  const api = useBroadcastDetail(dummy ? undefined : broadcastId);
+
+  const broadcast = dummy ?? api.broadcast;
+  const loading = dummy ? false : api.loading;
+  const errorMessage = dummy ? '' : api.errorMessage;
+  const hasViews = typeof broadcast?.read_count === 'number';
+  const canDelete = !!broadcast && canDeleteBroadcast(broadcast, userId, role);
 
   return (
     <SafeAreaView
       style={[sharedStyles.container, sharedStyles.modalContainer, { backgroundColor: '#F6F7F7' }]}
     >
       <Stack.Screen options={{ headerShown: false }} />
+
       <Back type="short-arrow" showText={false} showBorder />
 
       {loading ? (
@@ -33,25 +55,31 @@ export default function BroadcastDetailScreen() {
           <Text className="text-danger font-inter-regular text-sm text-center mb-4">
             {errorMessage}
           </Text>
-          <Pressable onPress={reload} className="px-5 py-3 rounded-full bg-primary">
+          <Pressable onPress={api.reload} className="px-5 py-3 rounded-full bg-primary">
             <Text className="text-white font-ubuntu-semibold text-sm">Try again</Text>
           </Pressable>
         </View>
       ) : (
-        <>
-          <Text className="mt-3 font-ubuntu-semibold text-primary" style={{ fontSize: 22 }}>
+        <View className="flex-1">
+          <Text className="mt-3.5 font-ubuntu-semibold text-primary" style={{ fontSize: 22 }}>
             {broadcast?.title}
           </Text>
           <Text className="text-primary font-inter-light text-sm mt-1">
             Sent: {formatSentDate(broadcast?.created_at)}
           </Text>
 
-          <View className="bg-white rounded-[8px] h-10 px-2 mt-4 flex-row items-center justify-between">
+          <Pressable
+            onPress={() => router.push(`/admin/broadcast-list/viewers/${broadcastId}`)}
+            disabled={!hasViews}
+            accessibilityRole="button"
+            accessibilityLabel="See who viewed this broadcast"
+            className="bg-white rounded-[8px] h-[41px] px-2 mt-7 flex-row items-center justify-between"
+          >
             {hasViews ? (
               <View className="flex-row items-center gap-1">
-                <Ionicons name="eye-outline" size={12} color="#113E55" />
+                <ViewsEyeIcon color="#113E55" />
                 <Text className="text-primary font-inter-medium text-sm">
-                  {broadcast?.views_count}
+                  {broadcast?.read_count}
                 </Text>
                 <Text className="text-primary font-inter-medium text-[9px]">views</Text>
               </View>
@@ -60,51 +88,65 @@ export default function BroadcastDetailScreen() {
             )}
 
             <View className="flex-row items-center gap-2">
-              {!!broadcast && reachesSecurity(broadcast) && (
-                <ShareBarSecurityIcon width={16} height={16} />
-              )}
-              {!!broadcast && reachesResidents(broadcast) && (
-                <ShareBarHomeIcon width={16} height={16} color="#878686" />
-              )}
-              {hasViews && (
-                <Pressable
-                  onPress={() => router.push(`/admin/broadcast-list/viewers/${broadcastId}`)}
-                  accessibilityRole="button"
-                  accessibilityLabel="See who viewed this broadcast"
-                  hitSlop={8}
-                >
-                  <Ionicons name="chevron-forward" size={14} color="#113E55" />
-                </Pressable>
-              )}
+              {!!broadcast && reachesSecurity(broadcast) && <SecurityShieldIcon />}
+              {!!broadcast && reachesResidents(broadcast) && <ResidentHouseIcon />}
+              {hasViews && <Ionicons name="chevron-forward" size={14} color="#113E55" />}
             </View>
-          </View>
+          </Pressable>
 
           <ScrollView
-            className="mt-4"
+            className="mt-2 flex-1"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ flexGrow: 1 }}
           >
-            <View className="bg-white rounded-[8px] px-4 py-4">
-              <Text className="text-[#0A1F29] font-inter-light text-sm leading-6">
+            <View className="bg-white rounded-[8px] p-4">
+              <Text className="text-[#0A1F29] font-inter-light text-sm" style={{ lineHeight: 20 }}>
                 {broadcast?.message}
               </Text>
             </View>
           </ScrollView>
 
-          {/*
-            Deleting a broadcast for everyone has no API yet: the only existing
-            call (dismiss) removes it from one user's own list. Disabled until
-            the backend adds an admin delete endpoint.
-          */}
-          <View className="items-center" style={{ marginBottom: BUTTON_MARGIN_BOTTOM }}>
+          <View className="items-center mt-6 mb-8">
             <Button
               label="Delete Broadcast"
               size="lg"
-              disabled
-              accessibilityHint="Deleting broadcasts is not available yet"
+              disabled={!canDelete || del.deleting}
+              onPress={() => setConfirmOpen(true)}
+              accessibilityHint={
+                canDelete
+                  ? 'Deletes this broadcast for everyone'
+                  : 'Only the sender or a root user can delete this broadcast'
+              }
             />
           </View>
-        </>
+
+          <ActionConfirmModal
+            visible={confirmOpen}
+            title="Delete this broadcast?"
+            message="It will be removed for everyone. This cannot be undone."
+            confirmLabel="Delete"
+            busy={del.deleting}
+            onCancel={() => {
+              setConfirmOpen(false);
+              del.reset();
+            }}
+            onConfirm={async () => {
+              try {
+                await del.deleteBroadcast();
+                setConfirmOpen(false);
+                router.back();
+              } catch {
+                // The error is shown in the modal via del.deleteError.
+              }
+            }}
+          >
+            {del.deleteError ? (
+              <Text className="text-center font-inter-regular text-sm text-danger">
+                {del.deleteError}
+              </Text>
+            ) : null}
+          </ActionConfirmModal>
+        </View>
       )}
     </SafeAreaView>
   );

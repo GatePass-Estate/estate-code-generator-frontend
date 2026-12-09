@@ -62,11 +62,8 @@ export type BroadcastItem = {
   status: boolean;
   expires_at?: string | null;
   is_read: boolean;
-  /**
-   * How many people have opened this broadcast. The API does not return it yet;
-   * screens show it only when it is present.
-   */
-  views_count?: number | null;
+  /** How many people have read this broadcast (staging returns it on every item). */
+  read_count?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -76,6 +73,24 @@ export type BroadcastListResponse = {
   page: number;
   limit: number;
   items: BroadcastItem[];
+};
+
+/** One person who has read a broadcast, from GET /broadcasts/{id}/viewers. */
+export type BroadcastViewerItem = {
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  /** Raw role from the API, e.g. 'resident', 'security', 'admin', 'primary_admin'. */
+  role: string;
+  read_at: string;
+  is_sender?: boolean;
+};
+
+export type BroadcastViewerListResponse = {
+  total: number;
+  page: number;
+  limit: number;
+  items: BroadcastViewerItem[];
 };
 
 export type CreateBroadcastPayload = {

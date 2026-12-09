@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import PriorityBadge from '@/src/features/notifications/components/PriorityBadge';
-import { ShareBarHomeIcon, ShareBarSecurityIcon } from '@/src/assets/svgs';
+import { ResidentHouseIcon, SecurityShieldIcon } from '@/src/assets/svgs/AudienceIcons';
+import { ViewsEyeIcon } from '@/src/assets/svgs/ViewsEyeIcon';
 import type {
   BroadcastItem,
   BroadcastPriority,
@@ -20,6 +20,11 @@ const CARD_BACKGROUND: Record<BroadcastPriority, string> = {
   HIGH: '#FFF8F5',
 };
 
+/**
+ * Structure from Figma node 10071:11087 (334 wide):
+ * - header row (items start): badge | title + preview column | views
+ * - footer row (258, indented 44px): date, then audience icons
+ */
 export const BroadcastCard = memo(function BroadcastCard({
   item,
   onOpen,
@@ -27,7 +32,7 @@ export const BroadcastCard = memo(function BroadcastCard({
   item: BroadcastItem;
   onOpen: (id: string) => void;
 }) {
-  const hasViews = typeof item.views_count === 'number';
+  const hasViews = typeof item.read_count === 'number';
 
   return (
     <Pressable
@@ -37,36 +42,50 @@ export const BroadcastCard = memo(function BroadcastCard({
       style={{ backgroundColor: CARD_BACKGROUND[item.priority] ?? '#FFFFFF' }}
     >
       <View className="flex-row items-start justify-between">
-        <View className="flex-row items-center gap-[13px] flex-1 pr-2">
+        <View className="mt-px mr-[13px]">
           <PriorityBadge priority={item.priority} />
-          <View className="flex-1 gap-0.5">
-            <Text className="text-[#0A1F29] font-inter-light text-sm" numberOfLines={1}>
-              {item.title}
-            </Text>
-            <Text className="text-[#878686] font-inter-regular text-[11.2px]" numberOfLines={1}>
-              {item.message}
-            </Text>
-          </View>
         </View>
 
-        {hasViews && (
-          <View className="flex-row items-center gap-1">
-            <Ionicons name="eye-outline" size={12} color="#878686" />
-            <Text className="text-[#878686] font-inter-regular text-[11.2px]">
-              {item.views_count}
-            </Text>
+        <View className="flex-1 flex-col justify-between">
+          <View className="flex-row items-start justify-between pb-4">
+            <View className="flex-1 flex-col gap-0.5">
+              <Text className="text-[#0A1F29] font-inter-light text-sm" numberOfLines={1}>
+                {item.title}
+              </Text>
+              <Text className="text-[#878686] font-inter-regular text-[11.2px]" numberOfLines={1}>
+                {item.message}
+              </Text>
+            </View>
+
+            <View className="ml-4 flex-row items-center justify-end gap-1" style={{ width: 30 }}>
+              {hasViews && (
+                <>
+                  <ViewsEyeIcon />
+                  <Text className="text-[#878686] font-inter-regular text-[11.2px]">
+                    {item.read_count}
+                  </Text>
+                </>
+              )}
+            </View>
           </View>
-        )}
-      </View>
+          <View className="flex-row items-center justify-between border-t-[0.5px] border-[#D3D3D3] pt-1">
+            <Text className="text-[#878686] font-inter-regular text-[11.2px] leading-[14px]">
+              {formatCardDate(item.created_at)}
+            </Text>
 
-      <View className="flex-row items-center justify-between border-t-[0.5px] border-[#D3D3D3] pt-1">
-        <Text className="text-[#878686] font-inter-regular text-[11.2px]">
-          {formatCardDate(item.created_at)}
-        </Text>
-
-        <View className="flex-row items-center gap-1">
-          {reachesSecurity(item) && <ShareBarSecurityIcon width={16} height={16} />}
-          {reachesResidents(item) && <ShareBarHomeIcon width={16} height={16} color="#878686" />}
+            <View className="flex-row items-center gap-1">
+              {reachesSecurity(item) && (
+                <View className="size-[16px] items-center justify-center">
+                  <SecurityShieldIcon />
+                </View>
+              )}
+              {reachesResidents(item) && (
+                <View className="size-[16px] items-center justify-center">
+                  <ResidentHouseIcon />
+                </View>
+              )}
+            </View>
+          </View>
         </View>
       </View>
     </Pressable>

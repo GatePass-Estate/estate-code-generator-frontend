@@ -1,15 +1,34 @@
-import type { BroadcastViewer } from '@/src/features/admin/utils/broadcastList';
+import { useQuery } from '@tanstack/react-query';
+import { DUMMY_VIEWERS, findDummyBroadcast } from '@/src/features/admin/data/dummyBroadcasts';
+import { listAllBroadcastViewers } from '@/src/features/notifications/services/broadcast';
+import { toBroadcastViewer, type BroadcastViewer } from '@/src/features/admin/utils/broadcastList';
+import { errorMessage as thrownMessage } from '@/src/shared/services/api/errors';
+import { queryKeys } from '@/src/shared/services/api/queryKeys';
 
 /**
- * Who has opened a broadcast.
+ * Who has read a broadcast, from GET /broadcasts/{id}/viewers (sender only).
  *
- * The API has no viewers endpoint yet, so this returns an empty list and the
- * screen shows its empty state. When the backend adds one (for example
- * `GET /broadcasts/{id}/viewers`), fetch it here and return the rows.
+ * Dummy broadcast ids (see dummyBroadcasts.ts) get the static design viewers and
+ * never call the API. Every other id is fetched.
  */
-export function useBroadcastViewers(_broadcastId: string | undefined): {
+export function useBroadcastViewers(broadcastId: string | undefined): {
   viewers: BroadcastViewer[];
   loading: boolean;
+  errorMessage: string;
 } {
-  return { viewers: [], loading: false };
+  const dummy = findDummyBroadcast(broadcastId);
+
+  const query = useQuery({
+    queryKey: queryKeys.broadcasts.viewers(broadcastId ?? ''),
+    queryFn: () => listAllBroadcastViewers(broadcastId as string),
+    enabled: !!broadcastId && !dummy,
+  });
+
+  if (dummy) return { viewers: DUMMY_VIEWERS, loading: false, errorMessage: '' };
+
+  return {
+    viewers: (query.data ?? []).map(toBroadcastViewer),
+    loading: query.isPending && !!broadcastId,
+    errorMessage: query.isError ? thrownMessage(query.error) || 'Could not load viewers.' : '',
+  };
 }

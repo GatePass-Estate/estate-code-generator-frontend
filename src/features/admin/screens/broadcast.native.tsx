@@ -56,7 +56,6 @@ const BroadcastMobile = () => {
   const sheetConfig = useMemo(() => {
     if (openSheet === 'userType') {
       return {
-        title: 'Type of User',
         items: USER_TYPES as OptionSheetItem[],
         selected: formData.userType as string[],
         multiple: true,
@@ -65,7 +64,6 @@ const BroadcastMobile = () => {
     }
     if (openSheet === 'priorityLevel') {
       return {
-        title: 'Set Priority Level',
         items: PRIORITY_LEVELS as OptionSheetItem[],
         selected: [formData.priorityLevel],
         multiple: false,
@@ -75,7 +73,6 @@ const BroadcastMobile = () => {
     }
     if (openSheet === 'duration') {
       return {
-        title: 'Set Duration',
         items: DURATIONS as OptionSheetItem[],
         selected: [formData.duration],
         multiple: false,
@@ -189,7 +186,6 @@ const BroadcastMobile = () => {
       {sheetConfig && (
         <OptionSheet
           visible
-          title={sheetConfig.title}
           items={sheetConfig.items}
           selected={sheetConfig.selected}
           multiple={sheetConfig.multiple}
